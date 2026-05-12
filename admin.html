@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Беатрис - админ-панель</title>
+    <link rel="stylesheet" href="admin.css" />
+  </head>
+  <body>
+    <div class="login-screen" id="loginScreen">
+      <div class="login-card">
+        <div class="login-brand">
+          <span class="admin-brand__mark">+</span>
+          <div>
+            <strong>Беатрис</strong>
+            <small>Административная панель</small>
+          </div>
+        </div>
+        <h1>Вход в систему</h1>
+        <form id="loginForm" class="login-form">
+          <label class="field">
+            <span>Телефон</span>
+            <input id="loginPhone" name="phone" type="tel" placeholder="+77000000000" required autocomplete="username" />
+          </label>
+          <label class="field">
+            <span>Пароль</span>
+            <input id="loginPassword" name="password" type="password" placeholder="••••••••" required autocomplete="current-password" />
+          </label>
+          <p class="login-error" id="loginError"></p>
+          <button class="btn btn-primary" type="submit" id="loginSubmit">Войти</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="admin-shell" id="adminShell" style="display:none">
+      <aside class="admin-sidebar" aria-label="Разделы админ-панели">
+        <a class="admin-brand" href="beatrice-home.html">
+          <span class="admin-brand__mark">+</span>
+          <span>
+            <strong>Беатрис</strong>
+            <small>Административная панель</small>
+          </span>
+        </a>
+
+        <nav class="admin-nav">
+          <button class="nav-item is-active" type="button" data-panel="overview">
+            <span class="nav-icon">⌂</span>
+            <span>Обзор</span>
+          </button>
+          <button class="nav-item" type="button" data-panel="appointments">
+            <span class="nav-icon">□</span>
+            <span>Записи</span>
+          </button>
+          <button class="nav-item" type="button" data-panel="services">
+            <span class="nav-icon">+</span>
+            <span>Услуги</span>
+          </button>
+          <button class="nav-item" type="button" data-panel="specialists">
+            <span class="nav-icon">◇</span>
+            <span>Специалисты</span>
+          </button>
+          <button class="nav-item" type="button" data-panel="store">
+            <span class="nav-icon">▣</span>
+            <span>Магазин</span>
+          </button>
+          <button class="nav-item" type="button" data-panel="orders">
+            <span class="nav-icon">≡</span>
+            <span>Заказы</span>
+          </button>
+          <button class="nav-item" type="button" data-panel="users">
+            <span class="nav-icon">○</span>
+            <span>Пользователи</span>
+          </button>
+          <button class="nav-item nav-item--logout" type="button" id="logoutBtnNav">
+            <span class="nav-icon">←</span>
+            <span>Выйти</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-note">
+          <strong>OpenAPI-first</strong>
+          <span>Роли: patient, doctor, admin. Статусы записей и заказов совпадают с контрактом.</span>
+        </div>
+      </aside>
+
+      <main class="admin-main">
+        <header class="admin-topbar">
+          <div>
+            <p class="eyebrow">Администрирование</p>
+            <h1>Медицинский центр Beatris</h1>
+          </div>
+          <div class="topbar-actions">
+            <label class="search-field">
+              <span>Поиск</span>
+              <input id="globalSearch" type="search" placeholder="Пациент, услуга, заказ..." />
+            </label>
+            <button class="btn btn-primary" id="openAppointmentDialog" type="button">Новая запись</button>
+          </div>
+        </header>
+
+        <section class="panel is-active" id="overview" aria-labelledby="overview-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Сегодня</p>
+              <h2 id="overview-title">Сводка по клинике</h2>
+            </div>
+            <span class="date-pill">11 мая 2026</span>
+          </div>
+
+          <div class="metric-grid">
+            <article class="metric">
+              <span>Записи сегодня</span>
+              <strong id="metricAppointments">0</strong>
+              <small>ожидают подтверждения: <b id="metricPending">0</b></small>
+            </article>
+            <article class="metric">
+              <span>Выручка магазина</span>
+              <strong id="metricRevenue">0 ₸</strong>
+              <small>оплаченные и созданные заказы</small>
+            </article>
+            <article class="metric">
+              <span>Активные услуги</span>
+              <strong id="metricServices">0</strong>
+              <small>категории и карточки процедур</small>
+            </article>
+            <article class="metric">
+              <span>Остатки товаров</span>
+              <strong id="metricStock">0</strong>
+              <small>позиции требуют пополнения</small>
+            </article>
+          </div>
+
+          <div class="overview-grid">
+            <section class="surface">
+              <div class="surface-head">
+                <h3>Очередь действий</h3>
+                <button class="link-button" type="button" data-jump="appointments">К записям</button>
+              </div>
+              <div class="action-list" id="priorityList"></div>
+            </section>
+
+            <section class="surface">
+              <div class="surface-head">
+                <h3>Ближайшее расписание</h3>
+                <button class="link-button" type="button" data-jump="specialists">К графику</button>
+              </div>
+              <div class="timeline" id="schedulePreview"></div>
+            </section>
+
+            <section class="surface compact-surface">
+              <div class="surface-head">
+                <h3>Модули БД</h3>
+              </div>
+              <div class="module-tags">
+                <span>clinic_info</span>
+                <span>users</span>
+                <span>appointments</span>
+                <span>doctor_schedule</span>
+                <span>orders</span>
+                <span>payments</span>
+                <span>recommendations</span>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="panel" id="appointments" aria-labelledby="appointments-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">appointments</p>
+              <h2 id="appointments-title">Записи на прием</h2>
+            </div>
+            <div class="segmented" role="group" aria-label="Фильтр статуса записи">
+              <button class="is-active" type="button" data-status-filter="all">Все</button>
+              <button type="button" data-status-filter="pending">Новые</button>
+              <button type="button" data-status-filter="confirmed">Подтвержденные</button>
+              <button type="button" data-status-filter="completed">Завершенные</button>
+              <button type="button" data-status-filter="cancelled">Отмененные</button>
+            </div>
+          </div>
+
+          <div class="workbench">
+            <section class="surface table-surface">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Пациент</th>
+                    <th>Услуга</th>
+                    <th>Специалист</th>
+                    <th>Дата и время</th>
+                    <th>Статус</th>
+                    <th>Действие</th>
+                  </tr>
+                </thead>
+                <tbody id="appointmentsTable"></tbody>
+              </table>
+            </section>
+
+            <aside class="detail-panel" id="appointmentDetail" aria-label="Детали записи"></aside>
+          </div>
+        </section>
+
+        <section class="panel" id="services" aria-labelledby="services-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">services</p>
+              <h2 id="services-title">Услуги и категории</h2>
+            </div>
+            <button class="btn btn-secondary" type="button" data-toast="Карточка услуги подготовлена к редактированию">Добавить услугу</button>
+          </div>
+
+          <div class="two-column">
+            <section class="surface table-surface">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Название</th>
+                    <th>Категория</th>
+                    <th>Цена</th>
+                    <th>Длительность</th>
+                    <th>Slug</th>
+                    <th>Статус</th>
+                  </tr>
+                </thead>
+                <tbody id="servicesTable"></tbody>
+              </table>
+            </section>
+            <aside class="surface">
+              <div class="surface-head">
+                <h3>Категории услуг</h3>
+              </div>
+              <div class="category-list" id="serviceCategories"></div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="panel" id="specialists" aria-labelledby="specialists-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">specialists / doctor_schedule</p>
+              <h2 id="specialists-title">Специалисты и расписание</h2>
+            </div>
+            <button class="btn btn-secondary" type="button" id="openSpecialistDialog">Добавить врача</button>
+          </div>
+
+          <div class="two-column">
+            <section class="surface table-surface">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Специалист</th>
+                    <th>Должность</th>
+                    <th>Направление</th>
+                    <th>Стаж</th>
+                    <th>Активность</th>
+                  </tr>
+                </thead>
+                <tbody id="specialistsTable"></tbody>
+              </table>
+            </section>
+            <aside class="surface">
+              <div class="surface-head">
+                <h3>Окна записи</h3>
+              </div>
+              <div class="schedule-board" id="scheduleBoard"></div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="panel" id="store" aria-labelledby="store-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">products</p>
+              <h2 id="store-title">Каталог товаров</h2>
+            </div>
+            <button class="btn btn-secondary" type="button" data-toast="Создана черновая позиция товара">Добавить товар</button>
+          </div>
+
+          <section class="surface table-surface">
+            <table>
+              <thead>
+                <tr>
+                  <th>Товар</th>
+                  <th>Категория</th>
+                  <th>Цена</th>
+                  <th>Остаток</th>
+                  <th>Slug</th>
+                  <th>Статус</th>
+                </tr>
+              </thead>
+              <tbody id="productsTable"></tbody>
+            </table>
+          </section>
+        </section>
+
+        <section class="panel" id="orders" aria-labelledby="orders-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">orders / payments</p>
+              <h2 id="orders-title">Заказы и оплаты</h2>
+            </div>
+            <span class="date-pill">Статусы: created, paid, processing, delivered, cancelled</span>
+          </div>
+
+          <section class="surface table-surface">
+            <table>
+              <thead>
+                <tr>
+                  <th>Заказ</th>
+                  <th>Получатель</th>
+                  <th>Сумма</th>
+                  <th>Оплата</th>
+                  <th>Заказ</th>
+                  <th>Действие</th>
+                </tr>
+              </thead>
+              <tbody id="ordersTable"></tbody>
+            </table>
+          </section>
+        </section>
+
+        <section class="panel" id="users" aria-labelledby="users-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">users / recommendations</p>
+              <h2 id="users-title">Пользователи и рекомендации</h2>
+            </div>
+            <button class="btn btn-secondary" type="button" data-toast="Форма администратора готова к подключению API">Добавить администратора</button>
+          </div>
+
+          <div class="two-column">
+            <section class="surface table-surface">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Пользователь</th>
+                    <th>Телефон</th>
+                    <th>Email</th>
+                    <th>Роль</th>
+                    <th>Создан</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTable"></tbody>
+              </table>
+            </section>
+            <aside class="surface">
+              <div class="surface-head">
+                <h3>Рекомендации врача</h3>
+              </div>
+              <div class="recommendations" id="recommendationsList"></div>
+            </aside>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="admin-dialog" id="appointmentDialog">
+      <form method="dialog" class="dialog-card" id="appointmentForm">
+        <div class="dialog-head">
+          <div>
+            <p class="eyebrow">CreateAppointmentRequest</p>
+            <h2>Новая запись</h2>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit">×</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Пациент</span>
+            <input name="patientName" type="text" value="Гульмира Садыкова" required />
+          </label>
+          <label class="field">
+            <span>Телефон</span>
+            <input name="patientPhone" type="tel" value="+7 701 777 18 44" required />
+          </label>
+          <label class="field">
+            <span>Услуга</span>
+            <select name="serviceId" id="appointmentService"></select>
+          </label>
+          <label class="field">
+            <span>Специалист</span>
+            <select name="specialistId" id="appointmentSpecialist"></select>
+          </label>
+          <label class="field">
+            <span>Дата</span>
+            <input name="date" type="date" value="2026-05-11" required />
+          </label>
+          <label class="field">
+            <span>Время</span>
+            <input name="time" type="time" value="16:30" required />
+          </label>
+          <label class="field field-wide">
+            <span>Комментарий</span>
+            <textarea name="comment">Первичная консультация, чувствительная кожа.</textarea>
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" value="cancel" type="submit">Отмена</button>
+          <button class="btn btn-primary" value="default" type="submit">Создать запись</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="admin-dialog" id="specialistDialog">
+      <form method="dialog" class="dialog-card" id="specialistForm">
+        <div class="dialog-head">
+          <div>
+            <p class="eyebrow">CreateSpecialistRequest</p>
+            <h2>Добавить врача</h2>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit">×</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>ФИО</span>
+            <input name="fullName" type="text" placeholder="Иванова Анна Сергеевна" required />
+          </label>
+          <label class="field">
+            <span>Должность</span>
+            <input name="position" type="text" placeholder="Врач-косметолог" required />
+          </label>
+          <label class="field">
+            <span>Специализация</span>
+            <input name="specialization" type="text" placeholder="Инъекционная косметология" required />
+          </label>
+          <label class="field">
+            <span>Стаж (лет)</span>
+            <input name="experienceYears" type="number" min="0" placeholder="5" />
+          </label>
+          <label class="field field-wide">
+            <span>Услуги</span>
+            <select name="serviceIds" id="specialistServiceIds" multiple></select>
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" value="cancel" type="submit">Отмена</button>
+          <button class="btn btn-primary" value="default" type="submit">Добавить врача</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="admin.js"></script>
+  </body>
+</html>
