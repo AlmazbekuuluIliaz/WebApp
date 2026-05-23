@@ -70,6 +70,7 @@ class AdminUpdateUserRequest(BaseModel):
     phone: Optional[str] = Field(default=None, min_length=1, max_length=20)
     email: Optional[str] = Field(default=None, max_length=255)
     role: Optional[UserRole] = None
+    password: Optional[str] = Field(default=None, min_length=8)
 
     @model_validator(mode="after")
     def validate_has_changes(self):

@@ -7,6 +7,8 @@ app = FastAPI(title="Beatris API", version="1.0.0")
 app.include_router(api_router)
 
 
+@app.get("/admin", response_class=HTMLResponse, include_in_schema=False)
+@app.get("/admin/", response_class=HTMLResponse, include_in_schema=False)
 @app.get("/admin.html", response_class=HTMLResponse, include_in_schema=False)
 def serve_admin_html():
     with open("admin.html", "r", encoding="utf-8") as f:

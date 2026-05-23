@@ -167,7 +167,8 @@ def update_admin_user(
             )
 
     try:
-        user = repositories.update_admin_user(db, id, payload)
+        password_hash = get_password_hash(payload.password) if payload.password else None
+        user = repositories.update_admin_user(db, id, payload, password_hash)
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(
