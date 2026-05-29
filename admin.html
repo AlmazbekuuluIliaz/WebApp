@@ -3,20 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Беатрис - админ-панель</title>
+    <title>Административная панель</title>
     <link rel="stylesheet" href="admin.css" />
   </head>
   <body>
     <div class="login-screen" id="loginScreen">
       <div class="login-card">
         <div class="login-brand">
-          <span class="admin-brand__mark">+</span>
           <div>
             <strong>Беатрис</strong>
             <small>Административная панель</small>
           </div>
         </div>
-        <h1>Вход в систему</h1>
+        <h1>Вход</h1>
         <form id="loginForm" class="login-form">
           <label class="field">
             <span>Телефон</span>
@@ -35,7 +34,6 @@
     <div class="admin-shell" id="adminShell" style="display:none">
       <aside class="admin-sidebar" aria-label="Разделы админ-панели">
         <a class="admin-brand" href="beatrice-home.html">
-          <span class="admin-brand__mark">+</span>
           <span>
             <strong>Беатрис</strong>
             <small>Административная панель</small>
@@ -61,7 +59,7 @@
           </button>
           <button class="nav-item" type="button" data-panel="store">
             <span class="nav-icon">▣</span>
-            <span>Магазин</span>
+            <span>Товары</span>
           </button>
           <button class="nav-item" type="button" data-panel="orders">
             <span class="nav-icon">≡</span>
@@ -86,7 +84,6 @@
       <main class="admin-main">
         <header class="admin-topbar">
           <div>
-            <p class="eyebrow">Администрирование</p>
             <h1>Медицинский центр Beatris</h1>
           </div>
           <div class="topbar-actions">
@@ -101,10 +98,9 @@
         <section class="panel is-active" id="overview" aria-labelledby="overview-title">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">Сегодня</p>
-              <h2 id="overview-title">Сводка по клинике</h2>
+              <h1 id="overview-title">Сводка по клинике</h1>
             </div>
-            <span class="date-pill">11 мая 2026</span>
+            <span class="date-pill" id="overviewDate">14.05.2026</span>
           </div>
 
           <div class="metric-grid">
@@ -114,9 +110,9 @@
               <small>ожидают подтверждения: <b id="metricPending">0</b></small>
             </article>
             <article class="metric">
-              <span>Выручка магазина</span>
-              <strong id="metricRevenue">0 ₸</strong>
-              <small>оплаченные и созданные заказы</small>
+              <span>Выручка с товаров</span>
+              <strong id="metricRevenue">0 ₽</strong>
+              <small>оплаченные заказы</small>
             </article>
             <article class="metric">
               <span>Активные услуги</span>
@@ -126,7 +122,7 @@
             <article class="metric">
               <span>Остатки товаров</span>
               <strong id="metricStock">0</strong>
-              <small>позиции требуют пополнения</small>
+              <small>единиц на складе</small>
             </article>
           </div>
 
@@ -134,7 +130,7 @@
             <section class="surface">
               <div class="surface-head">
                 <h3>Очередь действий</h3>
-                <button class="link-button" type="button" data-jump="appointments">К записям</button>
+                <button class="link-button" type="button" data-jump="appointments">К пациентам</button>
               </div>
               <div class="action-list" id="priorityList"></div>
             </section>
@@ -146,36 +142,19 @@
               </div>
               <div class="timeline" id="schedulePreview"></div>
             </section>
-
-            <section class="surface compact-surface">
-              <div class="surface-head">
-                <h3>Модули БД</h3>
-              </div>
-              <div class="module-tags">
-                <span>clinic_info</span>
-                <span>users</span>
-                <span>appointments</span>
-                <span>doctor_schedule</span>
-                <span>orders</span>
-                <span>payments</span>
-                <span>recommendations</span>
-              </div>
-            </section>
           </div>
         </section>
 
         <section class="panel" id="appointments" aria-labelledby="appointments-title">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">appointments</p>
-              <h2 id="appointments-title">Записи на прием</h2>
+              <h1 id="appointments-title">Записи и заявки</h1>
             </div>
-            <div class="segmented" role="group" aria-label="Фильтр статуса записи">
-              <button class="is-active" type="button" data-status-filter="all">Все</button>
-              <button type="button" data-status-filter="pending">Новые</button>
-              <button type="button" data-status-filter="confirmed">Подтвержденные</button>
-              <button type="button" data-status-filter="completed">Завершенные</button>
-              <button type="button" data-status-filter="cancelled">Отмененные</button>
+            <div class="segmented" role="group" aria-label="Распределение заявок и записей">
+              <button class="is-active" type="button" data-status-filter="all">Все <span class="seg-count" data-count="all">0</span></button>
+              <button type="button" data-status-filter="requests">Заявки <span class="seg-count" data-count="requests">0</span></button>
+              <button type="button" data-status-filter="booked">Записи <span class="seg-count" data-count="booked">0</span></button>
+              <button type="button" data-status-filter="cancelled">Отменённые <span class="seg-count" data-count="cancelled">0</span></button>
             </div>
           </div>
 
@@ -203,10 +182,12 @@
         <section class="panel" id="services" aria-labelledby="services-title">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">services</p>
-              <h2 id="services-title">Услуги и категории</h2>
+              <h1 id="services-title">Услуги и категории</h1>
             </div>
-            <button class="btn btn-secondary" type="button" data-toast="Карточка услуги подготовлена к редактированию">Добавить услугу</button>
+            <div class="header-actions">
+              <button class="btn btn-secondary" type="button" id="openServiceCategoryDialog">Добавить категорию</button>
+              <button class="btn btn-secondary" type="button" id="openServiceDialog">Добавить услугу</button>
+            </div>
           </div>
 
           <div class="two-column">
@@ -218,8 +199,8 @@
                     <th>Категория</th>
                     <th>Цена</th>
                     <th>Длительность</th>
-                    <th>Slug</th>
                     <th>Статус</th>
+                    <th>Действие</th>
                   </tr>
                 </thead>
                 <tbody id="servicesTable"></tbody>
@@ -237,10 +218,12 @@
         <section class="panel" id="specialists" aria-labelledby="specialists-title">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">specialists / doctor_schedule</p>
-              <h2 id="specialists-title">Специалисты и расписание</h2>
+              <h1 id="specialists-title">Специалисты и расписание</h1>
             </div>
-            <button class="btn btn-secondary" type="button" id="openSpecialistDialog">Добавить врача</button>
+            <div class="header-actions">
+              <button class="btn btn-secondary" type="button" id="openScheduleDialog">Добавить окно</button>
+              <button class="btn btn-secondary" type="button" id="openSpecialistDialog">Добавить врача</button>
+            </div>
           </div>
 
           <div class="two-column">
@@ -253,6 +236,7 @@
                     <th>Направление</th>
                     <th>Стаж</th>
                     <th>Активность</th>
+                    <th>Действие</th>
                   </tr>
                 </thead>
                 <tbody id="specialistsTable"></tbody>
@@ -270,10 +254,9 @@
         <section class="panel" id="store" aria-labelledby="store-title">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">products</p>
-              <h2 id="store-title">Каталог товаров</h2>
+              <h1 id="store-title">Каталог товаров</h1>
             </div>
-            <button class="btn btn-secondary" type="button" data-toast="Создана черновая позиция товара">Добавить товар</button>
+            <button class="btn btn-secondary" type="button" id="openProductDialog">Добавить товар</button>
           </div>
 
           <section class="surface table-surface">
@@ -286,6 +269,7 @@
                   <th>Остаток</th>
                   <th>Slug</th>
                   <th>Статус</th>
+                  <th>Действие</th>
                 </tr>
               </thead>
               <tbody id="productsTable"></tbody>
@@ -296,8 +280,7 @@
         <section class="panel" id="orders" aria-labelledby="orders-title">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">orders / payments</p>
-              <h2 id="orders-title">Заказы и оплаты</h2>
+              <h1 id="orders-title">Заказы товаров</h1>
             </div>
             <span class="date-pill">Статусы: created, paid, processing, delivered, cancelled</span>
           </div>
@@ -322,10 +305,12 @@
         <section class="panel" id="users" aria-labelledby="users-title">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">users / recommendations</p>
-              <h2 id="users-title">Пользователи и рекомендации</h2>
+              <h1 id="users-title">Пользователи и рекомендации</h1>
             </div>
-            <button class="btn btn-secondary" type="button" data-toast="Форма администратора готова к подключению API">Добавить администратора</button>
+            <div class="header-actions">
+              <button class="btn btn-secondary" type="button" id="openRecommendationDialog">Добавить рекомендацию</button>
+              <button class="btn btn-secondary" type="button" id="openUserDialog">Добавить пользователя</button>
+            </div>
           </div>
 
           <div class="two-column">
@@ -338,6 +323,7 @@
                     <th>Email</th>
                     <th>Роль</th>
                     <th>Создан</th>
+                    <th>Действие</th>
                   </tr>
                 </thead>
                 <tbody id="usersTable"></tbody>
@@ -358,10 +344,9 @@
       <form method="dialog" class="dialog-card" id="appointmentForm">
         <div class="dialog-head">
           <div>
-            <p class="eyebrow">CreateAppointmentRequest</p>
-            <h2>Новая запись</h2>
+            <h1>Новая запись</h1>
           </div>
-          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit">×</button>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit" formnovalidate>×</button>
         </div>
 
         <div class="form-grid">
@@ -396,7 +381,7 @@
         </div>
 
         <div class="dialog-actions">
-          <button class="btn btn-secondary" value="cancel" type="submit">Отмена</button>
+          <button class="btn btn-secondary" value="cancel" type="submit" formnovalidate>Отмена</button>
           <button class="btn btn-primary" value="default" type="submit">Создать запись</button>
         </div>
       </form>
@@ -404,12 +389,12 @@
 
     <dialog class="admin-dialog" id="specialistDialog">
       <form method="dialog" class="dialog-card" id="specialistForm">
+        <input type="hidden" name="id" />
         <div class="dialog-head">
           <div>
-            <p class="eyebrow">CreateSpecialistRequest</p>
-            <h2>Добавить врача</h2>
+            <h1 id="specialistDialogTitle">Добавить врача</h1>
           </div>
-          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit">×</button>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit" formnovalidate>×</button>
         </div>
 
         <div class="form-grid">
@@ -423,21 +408,288 @@
           </label>
           <label class="field">
             <span>Специализация</span>
-            <input name="specialization" type="text" placeholder="Инъекционная косметология" required />
+            <select name="specialization" id="specialistSpecialization" required></select>
           </label>
           <label class="field">
             <span>Стаж (лет)</span>
             <input name="experienceYears" type="number" min="0" placeholder="5" />
           </label>
           <label class="field field-wide">
+            <span>Аккаунт врача</span>
+            <select name="userId" id="specialistUserId"></select>
+          </label>
+          <label class="field field-wide">
             <span>Услуги</span>
             <select name="serviceIds" id="specialistServiceIds" multiple></select>
+          </label>
+          <label class="check-field">
+            <input name="isActive" type="checkbox" checked />
+            <span>Активный специалист</span>
           </label>
         </div>
 
         <div class="dialog-actions">
-          <button class="btn btn-secondary" value="cancel" type="submit">Отмена</button>
-          <button class="btn btn-primary" value="default" type="submit">Добавить врача</button>
+          <button class="btn btn-secondary" value="cancel" type="submit" formnovalidate>Отмена</button>
+          <button class="btn btn-primary" value="default" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="admin-dialog" id="scheduleDialog">
+      <form method="dialog" class="dialog-card" id="scheduleForm">
+        <input type="hidden" name="id" />
+        <div class="dialog-head">
+          <div>
+            <h1 id="scheduleDialogTitle">Добавить окно записи</h1>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit" formnovalidate>×</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field field-wide">
+            <span>Специалист</span>
+            <select name="specialistId" id="scheduleSpecialist" required></select>
+          </label>
+          <label class="field">
+            <span>Дата</span>
+            <input name="date" type="date" required />
+          </label>
+          <label class="field">
+            <span>Начало</span>
+            <input name="startTime" type="time" required />
+          </label>
+          <label class="field">
+            <span>Окончание</span>
+            <input name="endTime" type="time" required />
+          </label>
+          <label class="check-field">
+            <input name="isAvailable" type="checkbox" checked />
+            <span>Доступно для записи</span>
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" value="cancel" type="submit" formnovalidate>Отмена</button>
+          <button class="btn btn-primary" value="default" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="admin-dialog" id="userDialog">
+      <form method="dialog" class="dialog-card" id="userForm">
+        <input type="hidden" name="id" />
+        <div class="dialog-head">
+          <div>
+            <h1 id="userDialogTitle">Добавить пользователя</h1>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit" formnovalidate>×</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>ФИО</span>
+            <input name="fullName" type="text" placeholder="Иванова Анна Сергеевна" required />
+          </label>
+          <label class="field">
+            <span>Телефон</span>
+            <input name="phone" type="tel" placeholder="+77000000000" required />
+          </label>
+          <label class="field">
+            <span>Email</span>
+            <input name="email" type="email" placeholder="user@beatris.kz" />
+          </label>
+          <label class="field">
+            <span>Роль</span>
+            <select name="role" required>
+              <option value="patient">patient</option>
+              <option value="doctor">doctor</option>
+              <option value="admin">admin</option>
+            </select>
+          </label>
+          <label class="field field-wide" id="userPasswordField">
+            <span id="userPasswordLabel">Пароль</span>
+            <input name="password" type="password" minlength="8" placeholder="Минимум 8 символов" />
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" value="cancel" type="submit" formnovalidate>Отмена</button>
+          <button class="btn btn-primary" value="default" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="admin-dialog" id="serviceCategoryDialog">
+      <form method="dialog" class="dialog-card" id="serviceCategoryForm">
+        <div class="dialog-head">
+          <div>
+            <h1>Добавить категорию</h1>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit" formnovalidate>×</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Название</span>
+            <input name="title" type="text" required />
+          </label>
+          <label class="field">
+            <span>Slug</span>
+            <input name="slug" type="text" required />
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" value="cancel" type="submit" formnovalidate>Отмена</button>
+          <button class="btn btn-primary" value="default" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="admin-dialog" id="serviceDialog">
+      <form method="dialog" class="dialog-card" id="serviceForm">
+        <input type="hidden" name="id" />
+        <div class="dialog-head">
+          <div>
+            <h1 id="serviceDialogTitle">Добавить услугу</h1>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit" formnovalidate>×</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Название</span>
+            <input name="title" type="text" required />
+          </label>
+          <label class="field">
+            <span>Slug</span>
+            <input name="slug" type="text" required />
+          </label>
+          <label class="field">
+            <span>Категория</span>
+            <select name="categoryId" id="serviceCategorySelect" required></select>
+          </label>
+          <label class="field">
+            <span>Цена</span>
+            <input name="price" type="number" min="0" step="0.01" required />
+          </label>
+          <label class="field">
+            <span>Длительность, мин</span>
+            <input name="durationMinutes" type="number" min="1" />
+          </label>
+          <label class="field">
+            <span>Изображение</span>
+            <input name="imageUrl" type="text" />
+          </label>
+          <label class="field field-wide">
+            <span>Описание</span>
+            <textarea name="description" required></textarea>
+          </label>
+          <label class="field field-wide">
+            <span>Противопоказания</span>
+            <textarea name="contraindications"></textarea>
+          </label>
+          <label class="check-field">
+            <input name="isActive" type="checkbox" checked />
+            <span>Активная услуга</span>
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" value="cancel" type="submit" formnovalidate>Отмена</button>
+          <button class="btn btn-primary" value="default" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="admin-dialog" id="productDialog">
+      <form method="dialog" class="dialog-card" id="productForm">
+        <input type="hidden" name="id" />
+        <div class="dialog-head">
+          <div>
+            <h1 id="productDialogTitle">Добавить товар</h1>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit" formnovalidate>×</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Название</span>
+            <input name="title" type="text" placeholder="Сыворотка для лица" required />
+          </label>
+          <label class="field">
+            <span>Slug</span>
+            <input name="slug" type="text" placeholder="syvorotka-dlya-lica" required />
+          </label>
+          <label class="field">
+            <span>Категория</span>
+            <select name="categoryId" id="productCategorySelect" required></select>
+          </label>
+          <label class="field">
+            <span>Цена</span>
+            <input name="price" type="number" min="0" step="0.01" placeholder="12000" required />
+          </label>
+          <label class="field">
+            <span>Остаток</span>
+            <input name="stock" type="number" min="0" step="1" placeholder="10" required />
+          </label>
+          <label class="field">
+            <span>Изображение</span>
+            <input name="imageUrl" type="text" placeholder="/uploads/products/product.jpg" />
+          </label>
+          <label class="field field-wide">
+            <span>Описание</span>
+            <textarea name="description" required></textarea>
+          </label>
+          <label class="check-field">
+            <input name="isActive" type="checkbox" checked />
+            <span>Активный товар</span>
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" value="cancel" type="submit" formnovalidate>Отмена</button>
+          <button class="btn btn-primary" value="default" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="admin-dialog" id="recommendationDialog">
+      <form method="dialog" class="dialog-card" id="recommendationForm">
+        <input type="hidden" name="id" />
+        <div class="dialog-head">
+          <div>
+            <h1 id="recommendationDialogTitle">Добавить рекомендацию</h1>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit" formnovalidate>×</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Пациент</span>
+            <select name="patientId" id="recommendationPatient"></select>
+          </label>
+          <label class="field">
+            <span>Врач</span>
+            <select name="doctorId" id="recommendationDoctor" required></select>
+          </label>
+          <label class="field field-wide">
+            <span>Запись на приём</span>
+            <select name="appointmentId" id="recommendationAppointment"></select>
+          </label>
+          <label class="field field-wide">
+            <span>Текст рекомендации</span>
+            <textarea name="text" required placeholder="Использовать SPF-средство утром..."></textarea>
+          </label>
+          <label class="field field-wide">
+            <span>Связанные товары</span>
+            <select name="productIds" id="recommendationProductIds" multiple></select>
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" value="cancel" type="submit" formnovalidate>Отмена</button>
+          <button class="btn btn-primary" value="default" type="submit">Сохранить</button>
         </div>
       </form>
     </dialog>

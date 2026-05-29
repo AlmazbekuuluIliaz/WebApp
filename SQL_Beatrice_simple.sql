@@ -254,7 +254,7 @@ CREATE TABLE IF NOT EXISTS payments (
 
 CREATE TABLE IF NOT EXISTS recommendations (
     id CHAR(36) PRIMARY KEY DEFAULT (UUID()),
-    patient_id CHAR(36) NOT NULL,
+    patient_id CHAR(36),
     doctor_id CHAR(36) NOT NULL,
     appointment_id CHAR(36),
     text TEXT NOT NULL,

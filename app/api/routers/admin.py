@@ -24,6 +24,7 @@ from app.schemas import (
     ClinicInfo,
     CreateDoctorScheduleRequest,
     CreateProductRequest,
+    CreateServiceCategoryRequest,
     CreateServiceRequest,
     CreateSpecialistRequest,
     CreateUserRequest,
@@ -36,6 +37,7 @@ from app.schemas import (
     ProductCategory,
     Recommendation,
     RecommendationListResponse,
+    ServiceCategory,
     UpdateAppointmentStatusRequest,
     UpdateClinicInfoRequest,
     UpdateDoctorScheduleRequest,
@@ -58,6 +60,7 @@ from app.serializers import (
     order_to_api,
     product_category_to_api,
     recommendation_to_api,
+    service_category_to_api,
     user_to_api,
 )
 
@@ -309,6 +312,26 @@ def delete_admin_specialist(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.delete("/specialists/{id}/hard", status_code=status.HTTP_204_NO_CONTENT)
+def hard_delete_admin_specialist(
+    id: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    result = repositories.delete_admin_specialist(db, id)
+    if result == "not_found":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Specialist not found",
+        )
+    if result == "has_appointments":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Невозможно удалить специалиста: на него есть записи на приём. Сначала скройте его.",
+        )
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/doctor-schedule", response_model=DoctorScheduleListResponse)
 def get_admin_doctor_schedule(
     specialistId: str | None = None,
@@ -491,7 +514,8 @@ def create_admin_recommendation(
     payload: AdminCreateRecommendationRequest,
     db: Session = Depends(get_db),
 ) -> dict:
-    _validate_recommendation_user(db, payload.patientId, "patient", "Patient not found")
+    if payload.patientId is not None:
+        _validate_recommendation_user(db, payload.patientId, "patient", "Patient not found")
     _validate_recommendation_user(db, payload.doctorId, "doctor", "Doctor not found")
     _validate_recommendation_appointment(db, payload.appointmentId)
     _validate_recommendation_product_ids(db, payload.productIds)
@@ -667,6 +691,33 @@ def delete_admin_product(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.get("/service-categories", response_model=list[ServiceCategory])
+def get_admin_service_categories(db: Session = Depends(get_db)) -> list[dict]:
+    categories = repositories.list_service_categories(db)
+    return [service_category_to_api(category) for category in categories]
+
+
+@router.post(
+    "/service-categories",
+    response_model=ServiceCategory,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_admin_service_category(
+    payload: CreateServiceCategoryRequest,
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        category = repositories.create_service_category(db, payload)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Service category with this slug already exists",
+        ) from exc
+
+    return service_category_to_api(category)
+
+
 @router.get("/services", response_model=AdminServiceListResponse)
 def get_admin_services(
     search: str | None = None,
@@ -760,6 +811,26 @@ def delete_admin_service(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Service not found",
+        )
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/services/{id}/hard", status_code=status.HTTP_204_NO_CONTENT)
+def hard_delete_admin_service(
+    id: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    result = repositories.delete_admin_service(db, id)
+    if result == "not_found":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Service not found",
+        )
+    if result == "has_appointments":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Невозможно удалить услугу: на неё есть записи на приём. Сначала скройте её.",
         )
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)

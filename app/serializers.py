@@ -222,9 +222,21 @@ def payment_create_to_api(payment: models.Payment) -> dict:
 
 
 def recommendation_to_api(recommendation: models.Recommendation) -> dict:
+    if recommendation.patient is not None:
+        patient_name = recommendation.patient.full_name
+        patient_phone = recommendation.patient.phone
+    elif recommendation.appointment is not None:
+        patient_name = recommendation.appointment.patient_name
+        patient_phone = recommendation.appointment.patient_phone
+    else:
+        patient_name = None
+        patient_phone = None
+
     return {
         "id": recommendation.id,
         "patientId": recommendation.patient_id,
+        "patientName": patient_name,
+        "patientPhone": patient_phone,
         "doctorId": recommendation.doctor_id,
         "appointmentId": recommendation.appointment_id,
         "text": recommendation.text,

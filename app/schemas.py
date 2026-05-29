@@ -139,6 +139,11 @@ class ServiceCategory(BaseModel):
     slug: str
 
 
+class CreateServiceCategoryRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    slug: str = Field(min_length=1, max_length=255)
+
+
 class Service(BaseModel):
     id: str
     title: str
@@ -562,7 +567,9 @@ class PaymentCreateResponse(BaseModel):
 
 class Recommendation(BaseModel):
     id: str
-    patientId: str
+    patientId: Optional[str] = None
+    patientName: Optional[str] = None
+    patientPhone: Optional[str] = None
     doctorId: str
     appointmentId: Optional[str] = None
     text: str
@@ -576,7 +583,7 @@ class RecommendationListResponse(BaseModel):
 
 
 class CreateRecommendationRequest(BaseModel):
-    patientId: str
+    patientId: Optional[str] = None
     appointmentId: Optional[str] = None
     text: str = Field(min_length=1)
     productIds: list[str] = Field(default_factory=list)

@@ -1,63 +1,90 @@
 ﻿# AGENTS.md
 
-## Контекст проекта
+## 1. Назначение
 
-В рабочей папке находится backend проекта Beatris — веб-приложения медицинского центра.
+Этот файл описывает правила работы с проектом Beatris для Codex/агентов.
 
-Текущая цель проекта: поддерживать согласованность между:
+Главная задача агента — продолжать backend-разработку без потери уже согласованной логики:
 
-- OpenAPI-контрактом;
-- SQL-структурой базы данных;
-- FastAPI backend;
-- миграциями Alembic;
-- тестовыми seed-данными;
-- дальнейшей документацией и будущим frontend.
+- не ломать соответствие между OpenAPI, SQL-схемой и backend;
+- не переходить к frontend без прямой просьбы пользователя;
+- не пересоздавать базу данных и не удалять реальные данные без подтверждения;
+- отвечать и пояснять на русском языке.
 
-Проект уже перешёл от проектирования БД к рабочему backend.
+## 2. Текущий этап проекта
 
-## Главный источник истины
+Проект Beatris — backend веб-приложения медицинского центра.
 
-Главный контракт API — файл:
+Состояние на текущий момент:
+
+| Блок | Состояние |
+| --- | --- |
+| Проектирование БД | выполнено |
+| SQL-схема | согласована с OpenAPI |
+| FastAPI backend | реализован основной каркас и маршруты |
+| Alembic | создана начальная миграция |
+| Seed-данные | подготовлены |
+| Сверка с OpenAPI | `missing 0`, `schema_issues 0` |
+| Текущий фокус | запуск backend и ручная проверка через Swagger |
+| Frontend | пока не начинать |
+
+Ближайшая цель — запустить backend локально, открыть `/docs` и пройти основные сценарии API.
+
+## 3. Источник истины
+
+Главный контракт API:
 
 ```text
 C:/Users/Ильяз/Downloads/openapi.yaml
 ```
 
-Рабочая SQL-схема для текущей реализации:
+Рабочая SQL-схема:
 
 ```text
 SQL_Beatrice_simple.sql
 ```
 
-Если OpenAPI, SQL и старые документы расходятся, приоритет такой:
+При расхождении источников использовать такой приоритет:
 
 1. `openapi.yaml`;
 2. `SQL_Beatrice_simple.sql`;
-3. текущие SQLAlchemy-модели в `app/models.py`;
-4. старая документация.
+3. текущие SQLAlchemy-модели и маршруты backend;
+4. старая документация и исходные материалы.
 
 Файлы в `C:/Users/Ильяз/Downloads` не изменять без прямой просьбы пользователя.
 
-## Текущий backend
+## 4. Технологический стек
 
-Backend реализован на:
+| Область | Используется |
+| --- | --- |
+| Web framework | FastAPI |
+| Data validation | Pydantic |
+| ORM | SQLAlchemy |
+| Миграции | Alembic |
+| База данных | MySQL |
+| Драйвер MySQL | `pymysql` |
+| Авторизация | JWT access/refresh tokens |
+| Хеширование паролей | PBKDF2-SHA256 |
+| Конфигурация | `.env` |
 
-- Python;
-- FastAPI;
-- Pydantic;
-- SQLAlchemy ORM;
-- Alembic;
-- MySQL через `pymysql`;
-- JWT access/refresh токены на стандартной библиотеке Python;
-- PBKDF2-SHA256 для паролей.
+Тезис для описания проекта корректен:
 
-Основная структура:
+```text
+Серверная часть разработана с использованием Python и фреймворка FastAPI.
+Для описания структур данных и проверки используется Pydantic.
+Взаимодействие с базой данных осуществляется с помощью SQLAlchemy ORM.
+Управление миграциями реализовано с использованием Alembic.
+```
+
+## 5. Структура backend
+
+Основная структура проекта:
 
 ```text
 app/
   api/
     deps.py
-    routes/
+    routers/
       __init__.py
       admin.py
       appointments.py
@@ -79,17 +106,46 @@ app/
   appointment_slots.py
   main.py
   models.py
-  repositories.py
   schemas.py
   seed.py
-  serializers.py
+alembic/
+  versions/
+requirements.txt
+alembic.ini
 ```
 
-`app/api/routes/admin.py` сейчас большой. Это допустимо для текущего этапа, но позже его желательно разделить по модулям.
+Пояснения:
 
-## Состояние OpenAPI-сверки
+- `app/api/routers/` — HTTP-маршруты по модулям.
+- `app/api/deps.py` — общие зависимости FastAPI: подключение БД, текущий пользователь, проверка ролей.
+- `app/core/` — настройки, подключение к БД и security-логика.
+- `app/models.py` — SQLAlchemy-модели.
+- `app/schemas.py` — Pydantic-схемы для запросов и ответов.
+- `app/seed.py` — стартовые тестовые данные.
+- `admin.py` сейчас может быть крупным файлом; разделять его стоит позже, когда запуск и проверка backend будут завершены.
 
-Последняя сверка backend с `openapi.yaml`:
+## 6. Реализованные API-модули
+
+| Модуль | Основные маршруты | Статус |
+| --- | --- | --- |
+| Информация о клинике | `/clinic-info` | реализовано |
+| Авторизация | `/auth/login`, `/auth/register`, refresh | реализовано |
+| Профиль пользователя | `/users/me` | реализовано |
+| Категории услуг | `/service-categories` | реализовано |
+| Услуги | `/services` | реализовано |
+| Специалисты | `/specialists` | реализовано |
+| Записи на приём | `/appointments` | реализовано |
+| Категории товаров | `/product-categories` | реализовано |
+| Товары | `/products` | реализовано |
+| Избранное | `/wishlist` | реализовано |
+| Корзина | `/cart` | реализовано |
+| Заказы | `/orders` | реализовано |
+| Оплата | payment stub в заказах | реализовано |
+| Рекомендации врача | `/recommendations` | реализовано |
+| Кабинет врача | `/doctor/schedule`, `/doctor/appointments` | реализовано |
+| Админка | `/admin/...` | реализовано |
+
+Сверка с OpenAPI:
 
 ```text
 expected: 48
@@ -100,53 +156,67 @@ extra: 25
 schema_issues: 0
 ```
 
-Это означает:
+`extra: 25` — это дополнительные backend-маршруты, в основном для админки. Не удалять их только из-за того, что их нет в OpenAPI. (С момента той сверки добавлены ещё несколько админских маршрутов: `GET/POST /admin/service-categories`, жёсткое удаление `DELETE /admin/services/{id}/hard` и `/admin/specialists/{id}/hard` — счётчик `extra` фактически выше.)
 
-- все 48 маршрутов из OpenAPI реализованы;
-- отсутствующих OpenAPI-маршрутов нет;
-- 25 extra routes — это расширенные маршруты админки, добавленные сверх OpenAPI;
-- ключевые схемы совпадают по полям и required-полям.
+### Намеренные расхождения по полям
 
-Extra routes не удалять автоматически: они нужны для расширенной backend-админки.
+Все пути и обязательные поля контракта реализованы. Перечисленные ниже отличия — осознанные; backend почти везде принимает/отдаёт **больше**, чем контракт. `openapi.yaml` при этом не меняем (внешний файл).
 
-## Реализованные модули API
+| Схема | Отличие | Тип |
+| --- | --- | --- |
+| `Recommendation` (ответ) | `patientId` стал необязательным/nullable (в OpenAPI — required, non-null); добавлены `patientName`, `patientPhone` | фича «гостевого пациента» |
+| `CreateRecommendationRequest` | `patientId` необязателен (в OpenAPI required) | та же фича |
+| `CreateServiceRequest` / `UpdateServiceRequest` | добавлено поле `isActive` (нет в `ServiceUpsertRequest`) | расширение |
+| `CreateProductRequest` / `UpdateProductRequest` | добавлено поле `isActive` | расширение |
+| `CreateSpecialistRequest` / `UpdateSpecialistRequest` | добавлены `userId` и `isActive` | расширение |
+| `Order` (ответ) | добавлены `recipientName`, `recipientPhone` (нет в OpenAPI `Order`) | расширение |
+| PATCH услуг/товаров/специалистов | частичное обновление (все поля опциональны); в OpenAPI один `*UpsertRequest` с required-полями | семантика PATCH |
+| `PaymentCreateResponse.expiresAt` | всегда возвращается (в OpenAPI опционально) | строже в нашу пользу |
 
-Публичные и пользовательские маршруты по OpenAPI:
+Единственное место, где backend даёт меньше гарантий, чем контракт, — `Recommendation.patientId` может прийти `null` (гостевой пациент без аккаунта; имя/телефон тогда берутся из связанной записи на приём). Связано с миграцией `20260527_0001` (`recommendations.patient_id` → nullable).
 
-- `clinic-info`;
-- `auth`;
-- `users/me`;
-- `service-categories`;
-- `services`;
-- `specialists`;
-- `appointments`;
-- `product-categories`;
-- `products`;
-- `wishlist`;
-- `cart`;
-- `orders`;
-- `recommendations`;
-- `doctor/schedule`;
-- `doctor/appointments`.
+## 7. Админка
 
-Админские маршруты:
+Админ входит через обычный маршрут авторизации.
 
-- `admin/clinic-info`;
-- `admin/users`;
-- `admin/services`;
-- `admin/specialists`;
-- `admin/products`;
-- `admin/product-categories`;
-- `admin/appointments`;
-- `admin/orders`;
-- `admin/doctor-schedule`;
-- `admin/recommendations`.
+Типовой сценарий:
 
-Все маршруты `admin/*` защищены через `require_admin`.
+1. `POST /auth/login`;
+2. backend возвращает access token;
+3. token содержит пользователя с ролью `admin`;
+4. Swagger или frontend отправляет token в `Authorization: Bearer ...`;
+5. маршруты `/admin/...` проверяют роль через зависимости.
 
-Маршруты `doctor/*` и публичный `POST /recommendations` защищены ролью `doctor`.
+Dev-admin для локальной проверки:
 
-## Авторизация
+```text
+phone: +77000000000
+password: admin12345
+role: admin
+```
+
+Админские области:
+
+- информация о клинике;
+- пользователи;
+- услуги;
+- специалисты;
+- товары;
+- категории товаров;
+- записи на приём;
+- заказы;
+- расписание врачей;
+- рекомендации.
+
+Правила удаления:
+
+- услуги — soft delete через `is_active = false`;
+- специалисты — soft delete через `is_active = false`;
+- товары — soft delete через `is_active = false`;
+- расписание врача — soft delete через `is_available = false`;
+- заказы не удалять как обычный CRUD-объект.
+
+## 8. Роли и статусы
 
 Роли пользователей:
 
@@ -156,27 +226,81 @@ doctor
 admin
 ```
 
-Текущий dev-admin из seed:
+Статусы записей на приём:
 
 ```text
-phone: +77000000000
-password: admin12345
-role: admin
+pending
+confirmed
+completed
+cancelled
 ```
 
-Access token передаётся через:
+Статусы заказа:
 
 ```text
-Authorization: Bearer <accessToken>
+created
+paid
+processing
+delivered
+cancelled
 ```
 
-Refresh token хранится в HttpOnly cookie:
+Статусы оплаты:
 
 ```text
-refreshToken
+pending
+paid
+failed
+refunded
 ```
 
-## База данных и миграции
+Эти значения должны совпадать с OpenAPI.
+
+## 9. База данных
+
+Правила схемы:
+
+- идентификаторы сущностей — UUID-строки `CHAR(36)`;
+- SQL-поля — `snake_case`;
+- JSON-поля API — `camelCase`;
+- реальные связи оформляются внешними ключами;
+- связи многие-ко-многим оформляются промежуточными таблицами;
+- денежные значения — `DECIMAL(10,2)`;
+- вложенные API-объекты собираются backend-ом через SQL-связи, а не хранятся как JSON.
+
+Важные связи:
+
+- `Service.category` собирается через `services` и `service_categories`;
+- `Appointment.service` собирается через `appointments` и `services`;
+- `Appointment.specialist` собирается через `appointments` и `specialists`;
+- `Product.category` собирается через `products` и `product_categories`;
+- `Cart.items` собирается через `cart_items` и `products`;
+- `Cart.totalPrice` считается по сумме `cart_items.subtotal`;
+- `Order.items` собирается через `order_items`;
+- `Recommendation.productIds` собирается через `recommendation_products`.
+
+## 10. Маппинг SQL -> JSON
+
+Backend должен преобразовывать SQL-поля в JSON-поля OpenAPI.
+
+Примеры:
+
+| SQL | JSON |
+| --- | --- |
+| `users.full_name` | `fullName` |
+| `users.created_at` | `createdAt` |
+| `services.duration_minutes` | `durationMinutes` |
+| `services.image_url` | `imageUrl` |
+| `appointments.patient_name` | `patientName` |
+| `appointments.appointment_date` | `date` |
+| `appointments.appointment_time` | `time` |
+| `orders.total_price` | `totalPrice` |
+| `orders.payment_status` | `paymentStatus` |
+| `orders.order_status` | `orderStatus` |
+
+При добавлении новых ответов API сначала проверить OpenAPI-схему, затем Pydantic-схему, затем SQLAlchemy-модель.
+
+## 11. Alembic и миграции
 
 Текущая миграция:
 
@@ -184,46 +308,34 @@ refreshToken
 alembic/versions/20260511_0001_initial_simple_schema.py
 ```
 
-Последнее проверенное состояние:
+Текущий head:
 
 ```text
-alembic current -> 20260511_0001 (head)
-alembic heads   -> 20260511_0001 (head)
+20260511_0001 (head)
 ```
 
-Структура БД сейчас не менялась при добавлении маршрутов, поэтому новые миграции для последних backend-изменений не нужны.
+Правила:
 
-Если меняется SQL-структура, нужно:
+- не создавать новую БД без прямого разрешения пользователя;
+- не удалять существующую БД без прямого разрешения пользователя;
+- не выполнять разрушительные SQL-команды без подтверждения;
+- при изменении моделей добавлять Alembic-миграцию;
+- после миграции проверять `current` и `heads`.
 
-1. обновить SQLAlchemy-модели;
-2. создать новую Alembic-миграцию;
-3. сверить с OpenAPI;
-4. при необходимости обновить документацию и маппинг.
+Команды:
 
-## Локальные настройки
-
-Настройки берутся из:
-
-```text
-.env
+```powershell
+.\.venv\Scripts\alembic.exe current
+.\.venv\Scripts\alembic.exe heads
+.\.venv\Scripts\alembic.exe upgrade head
 ```
 
-`.env` не коммитить и не перезаписывать без просьбы пользователя.
+## 12. Запуск backend
 
-Текущая база — существующая MySQL БД `beatris`. Не создавать и не удалять БД без прямого разрешения пользователя.
-
-## Запуск backend
-
-Из корня проекта:
+Запуск из корня проекта:
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-Успешный запуск выглядит так:
-
-```text
-Uvicorn running on http://127.0.0.1:8000
 ```
 
 Swagger:
@@ -238,111 +350,132 @@ OpenAPI JSON:
 http://127.0.0.1:8000/openapi.json
 ```
 
-Если сервер запускается через обычную команду выше, но не запускается фоном через PowerShell, это не ошибка FastAPI. Ранее была ошибка PowerShell:
+Если `Start-Process` в PowerShell падает с ошибкой про ключ `Path/PATH`, это проблема фонового запуска через PowerShell, а не ошибка FastAPI. Обычный foreground-запуск через `python -m uvicorn` уже проверялся и стартовал.
 
-```text
-Start-Process : Элемент уже добавлен. Ключ в словаре: "Path" Добавляемый ключ: 'PATH'
-```
+## 13. Проверки
 
-Она связана со способом фонового запуска, а не с проектом.
-
-## Проверки
-
-Перед завершением backend-изменений выполнять:
+Базовая проверка Python:
 
 ```powershell
 .\.venv\Scripts\python.exe -m compileall app alembic
+```
+
+Проверка Alembic:
+
+```powershell
 .\.venv\Scripts\alembic.exe current
 .\.venv\Scripts\alembic.exe heads
 ```
 
-Для сверки маршрутов с OpenAPI использовать сравнение:
+Ручные сценарии для Swagger:
 
-- expected из `C:/Users/Ильяз/Downloads/openapi.yaml`;
-- current из `app.openapi()`;
-- учитывать, что в OpenAPI `/api/v1` задан через `servers`, а FastAPI возвращает полный prefix.
+1. login admin;
+2. login patient;
+3. получение `/users/me`;
+4. список услуг и специалистов;
+5. available slots -> create appointment;
+6. doctor schedule -> doctor appointments;
+7. wishlist add/delete;
+8. cart add/update;
+9. order create -> payment stub;
+10. doctor recommendation -> patient recommendations.
 
-Целевое состояние:
+Последний smoke-тест проходил успешно по этим сценариям. После cleanup были восстановлены seed-связи `specialist_services`.
 
-```text
-missing: 0
-schema_issues: 0
-```
+## 14. Seed-данные
 
-## Seed
-
-Seed-файл:
+Файл:
 
 ```text
 app/seed.py
 ```
 
-Seed содержит:
+Содержит:
 
 - dev-admin;
 - категории услуг;
 - услуги;
 - специалистов;
 - связи `specialist_services`;
-- расписание;
-- одну тестовую запись.
+- расписание специалистов;
+- тестовую запись.
 
-Если smoke-тесты временно трогают `specialist_services`, после них восстановить стандартные seed-связи.
+Если тесты или ручные проверки затрагивают `specialist_services`, убедиться, что seed-связи восстановлены.
 
-## Важные правила разработки
+Ожидаемое восстановление seed-связей:
 
-- Не переходить к frontend, пока пользователь явно не попросит.
-- Не подключать `admin.js` к API без отдельного решения.
-- Не добавлять CORS заранее без необходимости frontend-интеграции.
-- Не удалять реальные данные из MySQL без прямого подтверждения.
-- Для удаления услуг, специалистов, товаров и расписания использовать мягкое отключение:
-  - `services.is_active = false`;
-  - `specialists.is_active = false`;
-  - `products.is_active = false`;
-  - `doctor_schedule.is_available = false`.
-- Заказы не удалять как обычный CRUD: они являются историей операции.
-- При работе с файлами использовать `apply_patch` для ручных правок.
-- Не перезаписывать исходники в `Downloads`.
+```text
+restored_seed_links 4
+specialist_services_count 4
+```
 
-## Что сделано
-
-Завершено:
+## 15. Что уже сделано
 
 1. SQLAlchemy-модели под `SQL_Beatrice_simple.sql`.
-2. Alembic-миграция и применение миграции.
-3. JWT-auth, register/login/refresh/logout/me.
-4. Публичные каталоги услуг, специалистов и товаров.
-5. Онлайн-запись и свободные слоты.
-6. Пользовательский профиль.
-7. Wishlist.
-8. Cart.
-9. Orders + payment stub.
-10. Recommendations.
-11. Doctor routes.
-12. Admin routes.
-13. OpenAPI-сверка: `missing 0`.
-14. Проверка запуска `uvicorn`: проект стартует обычной командой.
+2. Начальная Alembic-миграция.
+3. JWT-аутентификация.
+4. Каталог услуг.
+5. Каталог специалистов.
+6. Каталог товаров.
+7. Онлайн-запись.
+8. Профиль пользователя.
+9. Избранное.
+10. Корзина.
+11. Заказы и payment stub.
+12. Рекомендации врача.
+13. Кабинет врача.
+14. Админские маршруты.
+15. Сверка OpenAPI: `missing 0`, `schema_issues 0`.
+16. Проверка запуска `uvicorn`: обычная команда стартует.
 
-## Что остаётся по ближайшему плану
+## 16. Ближайший план
 
 Перед frontend:
 
-1. Запустить backend из VS Code и убедиться, что `/docs` открывается.
-2. Пройти несколько ручных сценариев в Swagger:
-   - login admin;
-   - login patient;
-   - cart -> order -> payment;
-   - appointments available-slots -> create appointment;
-   - doctor recommendation.
-3. При необходимости оформить smoke-тесты в `tests/`.
-4. После этого можно обсуждать frontend-подключение.
+1. Запустить backend из VS Code.
+2. Открыть `http://127.0.0.1:8000/docs`.
+3. Пройти ручные сценарии в Swagger.
+4. Если появятся ошибки запуска — исправлять backend, `.env`, зависимости или миграции.
+5. При необходимости оформить smoke-тесты в `tests/`.
+6. Только после этого обсуждать frontend.
 
-Не начинать документацию или frontend, если пользователь просит именно запуск и проверку проекта.
+Не переходить к документации или frontend, если пользователь просит именно запуск и проверку проекта.
 
-## Язык общения
+## 17. Правила работы агента
 
-Пользователь общается на русском языке.
+- Отвечать пользователю на русском языке.
+- Не начинать frontend без прямой просьбы.
+- Не создавать `admin.js` и другие frontend-файлы на текущем этапе.
+- Не добавлять новые папки без необходимости или просьбы пользователя.
+- Не изменять файлы в `C:/Users/Ильяз/Downloads` без прямой просьбы.
+- Не удалять реальные данные из MySQL без подтверждения.
+- Не пересоздавать БД, если она уже существует.
+- Для ручных правок использовать `apply_patch`.
+- При изменении SQL обновлять связанные модели, схемы, миграции и документацию.
+- При изменении OpenAPI-предположений обновлять SQL-схему и backend.
+- Сохранять спокойный, практичный тон без лишней канцелярщины.
 
-Ответы, пояснения, комментарии к запуску и документация должны быть на русском, если пользователь явно не попросил иначе.
+## 18. Стиль учебной документации
 
-Тон — спокойный, практичный, без лишней канцелярщины.
+Если пользователь просит текст для работы, писать не как обычную техническую справку, а в формальном стиле раздела ВКР/курсовой.
+
+Предпочтительный формат:
+
+```text
+2.2 Проектирование схемы базы данных
+
+Вводный абзац.
+
+Спроектированная база данных состоит из следующих таблиц:
+1. table_name – описание.
+2. table_name – описание.
+
+Рисунок N – Даталогическая схема базы данных ...
+
+Таблица «ModelName» содержит ...
+Таблица N – Описание таблицы «ModelName»
+
+Наименование переменной | Тип данных | Пример данных | Комментарий
+```
+
+Если нужен `.docx`, можно создавать Word-файл из Markdown через OpenXML без установки дополнительных пакетов.

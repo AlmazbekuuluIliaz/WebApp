@@ -28,6 +28,14 @@ def get_service_category(db: Session, category_id: str) -> models.ServiceCategor
     return db.get(models.ServiceCategory, category_id)
 
 
+def create_service_category(db: Session, payload) -> models.ServiceCategory:
+    category = models.ServiceCategory(title=payload.title, slug=payload.slug)
+    db.add(category)
+    db.commit()
+    db.refresh(category)
+    return category
+
+
 def list_product_categories(db: Session) -> list[models.ProductCategory]:
     return db.scalars(select(models.ProductCategory).order_by(models.ProductCategory.title)).all()
 
@@ -394,6 +402,29 @@ def deactivate_admin_service(db: Session, service_id: str) -> bool:
     db.add(service)
     db.commit()
     return True
+
+
+def delete_admin_service(db: Session, service_id: str) -> str:
+    """Hard-delete a service. Returns 'not_found', 'has_appointments' or 'deleted'.
+
+    Specialist links cascade away, but appointments reference the service without an
+    ON DELETE cascade, so the delete is blocked while any appointment points at it.
+    """
+    service = db.get(models.Service, service_id)
+    if service is None:
+        return "not_found"
+
+    appointment_count = db.scalar(
+        select(func.count())
+        .select_from(models.Appointment)
+        .where(models.Appointment.service_id == service_id)
+    )
+    if appointment_count:
+        return "has_appointments"
+
+    db.delete(service)
+    db.commit()
+    return "deleted"
 
 
 def list_admin_products(
@@ -795,6 +826,7 @@ def recommendation_detail_options() -> tuple:
     return (
         selectinload(models.Recommendation.patient),
         selectinload(models.Recommendation.doctor),
+        selectinload(models.Recommendation.appointment),
         selectinload(models.Recommendation.products),
     )
 
@@ -1056,6 +1088,30 @@ def deactivate_admin_specialist(db: Session, specialist_id: str) -> bool:
     return True
 
 
+def delete_admin_specialist(db: Session, specialist_id: str) -> str:
+    """Hard-delete a specialist. Returns 'not_found', 'has_appointments' or 'deleted'.
+
+    Service links and schedule items cascade away, but appointments reference the
+    specialist without an ON DELETE cascade, so the delete is blocked while any
+    appointment points at them.
+    """
+    specialist = db.get(models.Specialist, specialist_id)
+    if specialist is None:
+        return "not_found"
+
+    appointment_count = db.scalar(
+        select(func.count())
+        .select_from(models.Appointment)
+        .where(models.Appointment.specialist_id == specialist_id)
+    )
+    if appointment_count:
+        return "has_appointments"
+
+    db.delete(specialist)
+    db.commit()
+    return "deleted"
+
+
 def replace_specialist_services(db: Session, specialist_id: str, service_ids: list[str]) -> None:
     db.execute(
         delete(models.SpecialistService).where(
@@ -1082,10 +1138,12 @@ def list_admin_doctor_schedule(
 ) -> tuple[list[models.DoctorSchedule], dict]:
     statement = (
         select(models.DoctorSchedule)
+        .join(models.Specialist, models.DoctorSchedule.specialist_id == models.Specialist.id)
         .options(*doctor_schedule_detail_options())
+        .where(models.Specialist.is_active.is_(True))
         .order_by(
-            models.DoctorSchedule.schedule_date,
-            models.DoctorSchedule.start_time,
+            models.DoctorSchedule.schedule_date.desc(),
+            models.DoctorSchedule.start_time.asc(),
         )
     )
 
@@ -1180,10 +1238,12 @@ def list_schedule_items(
 ) -> list[models.DoctorSchedule]:
     return db.scalars(
         select(models.DoctorSchedule)
+        .join(models.Specialist, models.DoctorSchedule.specialist_id == models.Specialist.id)
         .where(
             models.DoctorSchedule.specialist_id == specialist_id,
             models.DoctorSchedule.schedule_date == schedule_date,
             models.DoctorSchedule.is_available.is_(True),
+            models.Specialist.is_active.is_(True),
         )
         .order_by(models.DoctorSchedule.start_time)
     ).all()
@@ -1221,7 +1281,10 @@ def list_admin_appointments(
     statement = (
         select(models.Appointment)
         .options(*appointment_detail_options())
-        .order_by(models.Appointment.appointment_date, models.Appointment.appointment_time)
+        .order_by(
+            models.Appointment.appointment_date.desc(),
+            models.Appointment.appointment_time.asc(),
+        )
     )
 
     if appointment_status:
@@ -1314,3 +1377,156 @@ def create_appointment(
         )
         .where(models.Appointment.id == appointment.id)
     )
+
+
+LOW_STOCK_THRESHOLD = 5
+
+
+def _enum_key(value) -> str:
+    return value.value if hasattr(value, "value") else str(value)
+
+
+def admin_analytics(db: Session, period_days: int, reference_date: date) -> dict:
+    """Server-side dashboard aggregates over the full dataset (not paginated).
+
+    `reference_date` is treated as "today"; `period_days` defines the trailing
+    window [reference_date - (period_days - 1), reference_date] used for the
+    in-period metrics and the top lists.
+    """
+    today = reference_date
+    period_start = today - timedelta(days=period_days - 1)
+
+    # --- Appointments ---
+    appt_by_status = {status.value: 0 for status in models.AppointmentStatus}
+    total_appointments = 0
+    for status_value, count in db.execute(
+        select(models.Appointment.status, func.count())
+        .group_by(models.Appointment.status)
+    ).all():
+        appt_by_status[_enum_key(status_value)] = count
+        total_appointments += count
+
+    today_appointments = db.scalar(
+        select(func.count())
+        .select_from(models.Appointment)
+        .where(models.Appointment.appointment_date == today)
+    ) or 0
+
+    period_appointments = db.scalar(
+        select(func.count())
+        .select_from(models.Appointment)
+        .where(
+            models.Appointment.appointment_date >= period_start,
+            models.Appointment.appointment_date <= today,
+        )
+    ) or 0
+
+    # --- Revenue / orders ---
+    paid_filter = models.Order.payment_status == models.PaymentStatus.PAID
+    total_paid = db.scalar(
+        select(func.coalesce(func.sum(models.Order.total_price), 0)).where(paid_filter)
+    ) or 0
+    paid_orders = db.scalar(
+        select(func.count()).select_from(models.Order).where(paid_filter)
+    ) or 0
+    period_revenue = db.scalar(
+        select(func.coalesce(func.sum(models.Order.total_price), 0)).where(
+            paid_filter,
+            func.date(models.Order.created_at) >= period_start,
+            func.date(models.Order.created_at) <= today,
+        )
+    ) or 0
+    average_order_value = float(total_paid) / paid_orders if paid_orders else 0.0
+
+    total_orders = db.scalar(select(func.count()).select_from(models.Order)) or 0
+    orders_by_payment = {status.value: 0 for status in models.PaymentStatus}
+    for status_value, count in db.execute(
+        select(models.Order.payment_status, func.count())
+        .group_by(models.Order.payment_status)
+    ).all():
+        orders_by_payment[_enum_key(status_value)] = count
+
+    orders_by_status = {status.value: 0 for status in models.OrderStatus}
+    for status_value, count in db.execute(
+        select(models.Order.order_status, func.count())
+        .group_by(models.Order.order_status)
+    ).all():
+        orders_by_status[_enum_key(status_value)] = count
+
+    # --- Catalog ---
+    active_services = db.scalar(
+        select(func.count()).select_from(models.Service).where(models.Service.is_active.is_(True))
+    ) or 0
+    active_products = db.scalar(
+        select(func.count()).select_from(models.Product).where(models.Product.is_active.is_(True))
+    ) or 0
+    total_stock = db.scalar(
+        select(func.coalesce(func.sum(models.Product.stock), 0)).where(models.Product.is_active.is_(True))
+    ) or 0
+    low_stock = db.scalar(
+        select(func.count())
+        .select_from(models.Product)
+        .where(
+            models.Product.is_active.is_(True),
+            models.Product.stock < LOW_STOCK_THRESHOLD,
+        )
+    ) or 0
+
+    # --- Top lists (in-period, cancelled appointments excluded) ---
+    in_period_appt = (
+        models.Appointment.appointment_date >= period_start,
+        models.Appointment.appointment_date <= today,
+        models.Appointment.status != models.AppointmentStatus.CANCELLED,
+    )
+    top_services = [
+        {"id": service_id, "title": title, "count": count}
+        for service_id, title, count in db.execute(
+            select(models.Service.id, models.Service.title, func.count(models.Appointment.id))
+            .join(models.Appointment, models.Appointment.service_id == models.Service.id)
+            .where(*in_period_appt)
+            .group_by(models.Service.id, models.Service.title)
+            .order_by(func.count(models.Appointment.id).desc())
+            .limit(5)
+        ).all()
+    ]
+    top_specialists = [
+        {"id": specialist_id, "title": full_name, "count": count}
+        for specialist_id, full_name, count in db.execute(
+            select(models.Specialist.id, models.Specialist.full_name, func.count(models.Appointment.id))
+            .join(models.Appointment, models.Appointment.specialist_id == models.Specialist.id)
+            .where(*in_period_appt)
+            .group_by(models.Specialist.id, models.Specialist.full_name)
+            .order_by(func.count(models.Appointment.id).desc())
+            .limit(5)
+        ).all()
+    ]
+
+    return {
+        "generatedAt": datetime.now(),
+        "periodDays": period_days,
+        "appointments": {
+            "total": total_appointments,
+            "today": today_appointments,
+            "inPeriod": period_appointments,
+            "byStatus": appt_by_status,
+        },
+        "revenue": {
+            "totalPaid": float(total_paid),
+            "inPeriod": float(period_revenue),
+            "paidOrders": paid_orders,
+            "averageOrderValue": round(average_order_value, 2),
+        },
+        "orders": {
+            "total": total_orders,
+            "byPaymentStatus": orders_by_payment,
+            "byOrderStatus": orders_by_status,
+        },
+        "catalog": {
+            "activeServices": active_services,
+            "activeProducts": active_products,
+            "totalStock": int(total_stock),
+            "lowStock": low_stock,
+        },
+        "topServices": top_services,
+        "topSpecialists": top_specialists,
+    }

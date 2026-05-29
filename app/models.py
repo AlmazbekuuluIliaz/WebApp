@@ -614,10 +614,9 @@ class Recommendation(UUIDPrimaryKeyMixin, Base):
         Index("ix_recommendations_doctor_id", "doctor_id"),
     )
 
-    patient_id: Mapped[str] = mapped_column(
+    patient_id: Mapped[str | None] = mapped_column(
         CHAR(36),
         ForeignKey("users.id"),
-        nullable=False,
     )
     doctor_id: Mapped[str] = mapped_column(
         CHAR(36),
@@ -635,7 +634,7 @@ class Recommendation(UUIDPrimaryKeyMixin, Base):
         server_default=func.current_timestamp(),
     )
 
-    patient: Mapped[User] = relationship(
+    patient: Mapped[User | None] = relationship(
         back_populates="patient_recommendations",
         foreign_keys=[patient_id],
     )
