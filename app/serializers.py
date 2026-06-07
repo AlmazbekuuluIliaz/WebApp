@@ -46,6 +46,9 @@ def service_category_to_api(category: models.ServiceCategory) -> dict:
         "id": category.id,
         "title": category.title,
         "slug": category.slug,
+        "description": category.description,
+        "imageUrl": category.image_url,
+        "sortOrder": category.sort_order,
     }
 
 
@@ -201,11 +204,14 @@ def payment_to_api(payment: models.Payment) -> dict:
 def order_to_api(order: models.Order) -> dict:
     return {
         "id": order.id,
+        "orderNumber": order.order_number,
         "userId": order.user_id,
         "items": [order_item_to_api(item) for item in order.items],
         "totalPrice": money_to_api(order.total_price),
         "paymentStatus": order.payment_status.value,
         "orderStatus": order.order_status.value,
+        "paymentMethod": order.payment_method.value,
+        "deliveryMethod": order.delivery_method.value,
         "deliveryAddress": order.delivery_address,
         "recipientName": order.recipient_name,
         "recipientPhone": order.recipient_phone,
@@ -218,6 +224,22 @@ def payment_create_to_api(payment: models.Payment) -> dict:
         "paymentId": payment.id,
         "paymentUrl": payment.payment_url,
         "expiresAt": payment.expires_at,
+    }
+
+
+def review_to_api(review: models.Review) -> dict:
+    return {
+        "id": review.id,
+        "authorName": review.author_name,
+        "rating": review.rating,
+        "text": review.text,
+        "source": review.source,
+        "sourceUrl": review.source_url,
+        "isPublished": review.is_published,
+        "sortOrder": review.sort_order,
+        "publishedAt": review.published_at,
+        "createdAt": review.created_at,
+        "updatedAt": review.updated_at,
     }
 
 

@@ -21,7 +21,12 @@ def paginated(db: Session, statement: Select, page: int, limit: int) -> tuple[li
 
 
 def list_service_categories(db: Session) -> list[models.ServiceCategory]:
-    return db.scalars(select(models.ServiceCategory).order_by(models.ServiceCategory.title)).all()
+    return db.scalars(
+        select(models.ServiceCategory).order_by(
+            models.ServiceCategory.sort_order,
+            models.ServiceCategory.title,
+        )
+    ).all()
 
 
 def get_service_category(db: Session, category_id: str) -> models.ServiceCategory | None:
@@ -29,7 +34,13 @@ def get_service_category(db: Session, category_id: str) -> models.ServiceCategor
 
 
 def create_service_category(db: Session, payload) -> models.ServiceCategory:
-    category = models.ServiceCategory(title=payload.title, slug=payload.slug)
+    category = models.ServiceCategory(
+        title=payload.title,
+        slug=payload.slug,
+        description=payload.description,
+        image_url=payload.imageUrl,
+        sort_order=payload.sortOrder,
+    )
     db.add(category)
     db.commit()
     db.refresh(category)
@@ -42,6 +53,14 @@ def list_product_categories(db: Session) -> list[models.ProductCategory]:
 
 def get_product_category(db: Session, category_id: str) -> models.ProductCategory | None:
     return db.get(models.ProductCategory, category_id)
+
+
+def create_product_category(db: Session, payload) -> models.ProductCategory:
+    category = models.ProductCategory(title=payload.title, slug=payload.slug)
+    db.add(category)
+    db.commit()
+    db.refresh(category)
+    return category
 
 
 def get_clinic_info(db: Session) -> models.ClinicInfo | None:
@@ -584,6 +603,31 @@ def deactivate_admin_product(db: Session, product_id: str) -> bool:
     return True
 
 
+def delete_admin_product(db: Session, product_id: str) -> str:
+    """Hard-delete a product. Returns 'not_found', 'has_carts' or 'deleted'.
+
+    Wishlist and recommendation links cascade away (CASCADE). Order items keep
+    their row but lose the product reference (SET NULL). Cart items have no
+    cascade — if the product still sits in someone's cart, deletion is blocked
+    so the user's cart stays consistent.
+    """
+    product = db.get(models.Product, product_id)
+    if product is None:
+        return "not_found"
+
+    cart_count = db.scalar(
+        select(func.count())
+        .select_from(models.CartItem)
+        .where(models.CartItem.product_id == product_id)
+    )
+    if cart_count:
+        return "has_carts"
+
+    db.delete(product)
+    db.commit()
+    return "deleted"
+
+
 def order_detail_options() -> tuple:
     return (
         selectinload(models.Order.user),
@@ -617,6 +661,7 @@ def list_admin_orders(
         needle = f"%{search}%"
         statement = statement.where(
             or_(
+                models.Order.order_number.ilike(needle),
                 models.Order.recipient_name.ilike(needle),
                 models.Order.recipient_phone.ilike(needle),
                 models.User.full_name.ilike(needle),
@@ -758,13 +803,28 @@ def delete_cart_item(db: Session, user_id: str, item_id: str) -> list[models.Car
     return list_cart_items(db, user_id)
 
 
+def _next_order_number(db: Session) -> str:
+    prefix = f"BT-{datetime.now():%y%m%d}-"
+    last = db.scalar(
+        select(models.Order.order_number)
+        .where(models.Order.order_number.like(f"{prefix}%"))
+        .order_by(models.Order.order_number.desc())
+        .limit(1)
+    )
+    sequence = int(last.rsplit("-", 1)[-1]) + 1 if last else 1
+    return f"{prefix}{sequence:03d}"
+
+
 def create_order_from_cart(db: Session, user_id: str, payload, cart_items: list[models.CartItem]) -> models.Order:
     total_price = sum((item.price * item.quantity for item in cart_items), Decimal("0.00"))
     order = models.Order(
+        order_number=_next_order_number(db),
         user_id=user_id,
         total_price=total_price,
         payment_status=models.PaymentStatus.PENDING,
         order_status=models.OrderStatus.CREATED,
+        payment_method=models.PaymentMethod(payload.paymentMethod),
+        delivery_method=models.DeliveryMethod(payload.deliveryMethod),
         delivery_address=payload.deliveryAddress,
         recipient_name=payload.recipientName,
         recipient_phone=payload.recipientPhone,
@@ -789,6 +849,50 @@ def create_order_from_cart(db: Session, user_id: str, payload, cart_items: list[
 
     db.commit()
     return get_user_order(db, user_id, order.id)
+
+
+def create_admin_order(db: Session, payload) -> models.Order | None:
+    line_items: list[tuple[models.Product, int, Decimal]] = []
+    total_price = Decimal("0.00")
+    for item in payload.items:
+        product = get_product(db, item.productId)
+        if product is None or not product.is_active:
+            return None
+        subtotal = product.price * item.quantity
+        total_price += subtotal
+        line_items.append((product, item.quantity, subtotal))
+
+    order = models.Order(
+        order_number=_next_order_number(db),
+        user_id=payload.userId,
+        total_price=total_price,
+        payment_status=models.PaymentStatus.PENDING,
+        order_status=models.OrderStatus.CREATED,
+        payment_method=models.PaymentMethod(payload.paymentMethod),
+        delivery_method=models.DeliveryMethod(payload.deliveryMethod),
+        delivery_address=payload.deliveryAddress,
+        recipient_name=payload.recipientName,
+        recipient_phone=payload.recipientPhone,
+        comment=payload.comment,
+    )
+    db.add(order)
+    db.flush()
+
+    for product, quantity, subtotal in line_items:
+        db.add(
+            models.OrderItem(
+                order_id=order.id,
+                product_id=product.id,
+                product_title=product.title,
+                product_slug=product.slug,
+                quantity=quantity,
+                price=product.price,
+                subtotal=subtotal,
+            )
+        )
+
+    db.commit()
+    return get_admin_order(db, order.id)
 
 
 def list_user_orders(db: Session, user_id: str) -> list[models.Order]:
@@ -820,6 +924,106 @@ def create_order_payment(db: Session, order: models.Order) -> models.Payment:
     db.commit()
     db.refresh(payment)
     return payment
+
+
+def list_reviews(db: Session, page: int, limit: int) -> tuple[list[models.Review], dict]:
+    statement = (
+        select(models.Review)
+        .where(models.Review.is_published.is_(True))
+        .order_by(
+            models.Review.sort_order,
+            models.Review.published_at.desc(),
+            models.Review.created_at.desc(),
+        )
+    )
+    return paginated(db, statement, page, limit)
+
+
+def list_admin_reviews(
+    db: Session,
+    search: str | None,
+    is_published: bool | None,
+    page: int,
+    limit: int,
+) -> tuple[list[models.Review], dict]:
+    statement = select(models.Review).order_by(
+        models.Review.sort_order,
+        models.Review.created_at.desc(),
+    )
+
+    if search:
+        needle = f"%{search}%"
+        statement = statement.where(
+            or_(
+                models.Review.author_name.ilike(needle),
+                models.Review.text.ilike(needle),
+                models.Review.source.ilike(needle),
+            )
+        )
+
+    if is_published is not None:
+        statement = statement.where(models.Review.is_published.is_(is_published))
+
+    return paginated(db, statement, page, limit)
+
+
+def get_admin_review(db: Session, review_id: str) -> models.Review | None:
+    return db.get(models.Review, review_id)
+
+
+def create_admin_review(db: Session, payload) -> models.Review:
+    review = models.Review(
+        author_name=payload.authorName,
+        rating=payload.rating,
+        text=payload.text,
+        source=payload.source,
+        source_url=payload.sourceUrl,
+        is_published=payload.isPublished,
+        sort_order=payload.sortOrder,
+        published_at=payload.publishedAt,
+    )
+    db.add(review)
+    db.commit()
+    db.refresh(review)
+    return review
+
+
+def update_admin_review(db: Session, review_id: str, payload) -> models.Review | None:
+    review = db.get(models.Review, review_id)
+    if review is None:
+        return None
+
+    if "authorName" in payload.model_fields_set and payload.authorName is not None:
+        review.author_name = payload.authorName
+    if "rating" in payload.model_fields_set and payload.rating is not None:
+        review.rating = payload.rating
+    if "text" in payload.model_fields_set and payload.text is not None:
+        review.text = payload.text
+    if "source" in payload.model_fields_set and payload.source is not None:
+        review.source = payload.source
+    if "sourceUrl" in payload.model_fields_set:
+        review.source_url = payload.sourceUrl
+    if "isPublished" in payload.model_fields_set and payload.isPublished is not None:
+        review.is_published = payload.isPublished
+    if "sortOrder" in payload.model_fields_set and payload.sortOrder is not None:
+        review.sort_order = payload.sortOrder
+    if "publishedAt" in payload.model_fields_set:
+        review.published_at = payload.publishedAt
+
+    db.add(review)
+    db.commit()
+    db.refresh(review)
+    return review
+
+
+def delete_admin_review(db: Session, review_id: str) -> bool:
+    review = db.get(models.Review, review_id)
+    if review is None:
+        return False
+
+    db.delete(review)
+    db.commit()
+    return True
 
 
 def recommendation_detail_options() -> tuple:

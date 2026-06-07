@@ -49,6 +49,12 @@ def serve_admin_js():
         return Response(content=f.read(), media_type="application/javascript")
 
 
+@app.get("/admin-config.js", include_in_schema=False)
+def serve_admin_config_js():
+    with open("admin-config.js", "r", encoding="utf-8") as f:
+        return Response(content=f.read(), media_type="application/javascript")
+
+
 @app.get("/admin.css", include_in_schema=False)
 def serve_admin_css():
     with open("admin.css", "r", encoding="utf-8") as f:

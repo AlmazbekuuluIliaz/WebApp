@@ -11,6 +11,7 @@ from app.api.routers import (
     orders,
     products,
     recommendations,
+    reviews,
     services,
     specialists,
     users,
@@ -26,6 +27,7 @@ api_router.include_router(services.router)
 api_router.include_router(specialists.router)
 api_router.include_router(appointments.router)
 api_router.include_router(products.router)
+api_router.include_router(reviews.router)
 api_router.include_router(users.router)
 api_router.include_router(wishlist.router)
 api_router.include_router(cart.router)

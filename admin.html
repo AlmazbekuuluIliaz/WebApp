@@ -11,15 +11,15 @@
       <div class="login-card">
         <div class="login-brand">
           <div>
-            <strong>Беатрис</strong>
-            <small>Административная панель</small>
+            <strong data-admin-brand>Беатрис</strong>
+            <small data-admin-panel-name>Административная панель</small>
           </div>
         </div>
-        <h1>Вход</h1>
+        <h1>Вход в систему</h1>
         <form id="loginForm" class="login-form">
           <label class="field">
             <span>Телефон</span>
-            <input id="loginPhone" name="phone" type="tel" placeholder="+77000000000" required autocomplete="username" />
+            <input id="loginPhone" name="phone" type="tel" placeholder="+77000000000" data-admin-phone-placeholder required autocomplete="username" />
           </label>
           <label class="field">
             <span>Пароль</span>
@@ -33,63 +33,76 @@
 
     <div class="admin-shell" id="adminShell" style="display:none">
       <aside class="admin-sidebar" aria-label="Разделы админ-панели">
-        <a class="admin-brand" href="beatrice-home.html">
+        <a class="admin-brand" href="/admin" data-admin-home-link>
           <span>
-            <strong>Беатрис</strong>
-            <small>Административная панель</small>
+            <strong data-admin-brand>Беатрис</strong>
+            <small data-admin-panel-name>Административная панель</small>
           </span>
         </a>
 
         <nav class="admin-nav">
           <button class="nav-item is-active" type="button" data-panel="overview">
-            <span class="nav-icon">⌂</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+            </span>
             <span>Обзор</span>
           </button>
           <button class="nav-item" type="button" data-panel="appointments">
-            <span class="nav-icon">□</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
+            </span>
             <span>Записи</span>
           </button>
           <button class="nav-item" type="button" data-panel="services">
-            <span class="nav-icon">+</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/><path d="m14 4 6 6"/></svg>
+            </span>
             <span>Услуги</span>
           </button>
           <button class="nav-item" type="button" data-panel="specialists">
-            <span class="nav-icon">◇</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c0-1.7 1.3-2.8 3-2.8s3 1.1 3 2.8"/><path d="M15 9.5h3.5"/><path d="M15 13.5h3.5"/></svg>
+            </span>
             <span>Специалисты</span>
           </button>
           <button class="nav-item" type="button" data-panel="store">
-            <span class="nav-icon">▣</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+            </span>
             <span>Товары</span>
           </button>
           <button class="nav-item" type="button" data-panel="orders">
-            <span class="nav-icon">≡</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/><path d="M9 8h.01"/></svg>
+            </span>
             <span>Заказы</span>
           </button>
           <button class="nav-item" type="button" data-panel="users">
-            <span class="nav-icon">○</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
             <span>Пользователи</span>
           </button>
           <button class="nav-item nav-item--logout" type="button" id="logoutBtnNav">
-            <span class="nav-icon">←</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+            </span>
             <span>Выйти</span>
           </button>
         </nav>
 
         <div class="sidebar-note">
-          <strong>OpenAPI-first</strong>
-          <span>Роли: patient, doctor, admin. Статусы записей и заказов совпадают с контрактом.</span>
+          <strong>OpenAPI-документация</strong>
+          <span>Роли: patient, doctor, admin. Статусы записей, услуг, товаров и заказов совпадают с контрактом.</span>
         </div>
       </aside>
 
       <main class="admin-main">
         <header class="admin-topbar">
-          <div>
-            <h1>Медицинский центр Beatris</h1>
-          </div>
           <div class="topbar-actions">
             <label class="search-field">
               <span>Поиск</span>
-              <input id="globalSearch" type="search" placeholder="Пациент, услуга, заказ..." />
+              <input id="globalSearch" type="search" placeholder="Пациент, категория, услуга, товар, заказ..." />
             </label>
             <button class="btn btn-primary" id="openAppointmentDialog" type="button">Новая запись</button>
           </div>
@@ -111,7 +124,7 @@
             </article>
             <article class="metric">
               <span>Выручка с товаров</span>
-              <strong id="metricRevenue">0 ₽</strong>
+              <strong id="metricRevenue">0 ₸</strong>
               <small>оплаченные заказы</small>
             </article>
             <article class="metric">
@@ -154,7 +167,6 @@
               <button class="is-active" type="button" data-status-filter="all">Все <span class="seg-count" data-count="all">0</span></button>
               <button type="button" data-status-filter="requests">Заявки <span class="seg-count" data-count="requests">0</span></button>
               <button type="button" data-status-filter="booked">Записи <span class="seg-count" data-count="booked">0</span></button>
-              <button type="button" data-status-filter="cancelled">Отменённые <span class="seg-count" data-count="cancelled">0</span></button>
             </div>
           </div>
 
@@ -256,25 +268,30 @@
             <div>
               <h1 id="store-title">Каталог товаров</h1>
             </div>
-            <button class="btn btn-secondary" type="button" id="openProductDialog">Добавить товар</button>
+            <div class="header-actions">
+              <button class="btn btn-secondary" type="button" id="openProductCategoryDialog">Добавить категорию</button>
+              <button class="btn btn-secondary" type="button" id="openProductDialog">Добавить товар</button>
+            </div>
           </div>
 
           <section class="surface table-surface">
             <table>
               <thead>
                 <tr>
-                  <th>Товар</th>
-                  <th>Категория</th>
-                  <th>Цена</th>
-                  <th>Остаток</th>
-                  <th>Slug</th>
-                  <th>Статус</th>
+                  <th class="sortable" data-sort-products="title">Товар <span class="sort-arrow">↕</span></th>
+                  <th class="sortable" data-sort-products="category">Категория <span class="sort-arrow">↕</span></th>
+                  <th class="sortable" data-sort-products="description">Описание <span class="sort-arrow">↕</span></th>
+                  <th class="sortable" data-sort-products="price">Цена <span class="sort-arrow">↕</span></th>
+                  <th class="sortable" data-sort-products="stock">Остаток <span class="sort-arrow">↕</span></th>
+                  <th class="sortable" data-sort-products="slug">Slug <span class="sort-arrow">↕</span></th>
+                  <th class="sortable" data-sort-products="status">Статус <span class="sort-arrow">↕</span></th>
                   <th>Действие</th>
                 </tr>
               </thead>
               <tbody id="productsTable"></tbody>
             </table>
           </section>
+          <div class="table-footer" id="productsFooter"></div>
         </section>
 
         <section class="panel" id="orders" aria-labelledby="orders-title">
@@ -282,24 +299,29 @@
             <div>
               <h1 id="orders-title">Заказы товаров</h1>
             </div>
-            <span class="date-pill">Статусы: created, paid, processing, delivered, cancelled</span>
+            <div class="header-actions">
+              <button class="btn btn-secondary" type="button" id="openOrderDialog">Создать заказ</button>
+            </div>
           </div>
 
           <section class="surface table-surface">
             <table>
               <thead>
                 <tr>
-                  <th>Заказ</th>
-                  <th>Получатель</th>
-                  <th>Сумма</th>
-                  <th>Оплата</th>
-                  <th>Заказ</th>
+                  <th class="sortable" data-sort-orders="id">Заказ <span class="sort-arrow">↕</span></th>
+                  <th class="sortable" data-sort-orders="createdAt">Дата <span class="sort-arrow">↕</span></th>
+                  <th class="sortable" data-sort-orders="recipient">Получатель <span class="sort-arrow">↕</span></th>
+                  <th>Получение</th>
+                  <th class="sortable" data-sort-orders="totalPrice">Сумма <span class="sort-arrow">↕</span></th>
+                  <th class="sortable" data-sort-orders="paymentStatus">Оплата <span class="sort-arrow">↕</span></th>
+                  <th class="sortable" data-sort-orders="orderStatus">Статус заказа <span class="sort-arrow">↕</span></th>
                   <th>Действие</th>
                 </tr>
               </thead>
               <tbody id="ordersTable"></tbody>
             </table>
           </section>
+          <div class="table-footer" id="ordersFooter"></div>
         </section>
 
         <section class="panel" id="users" aria-labelledby="users-title">
@@ -537,6 +559,41 @@
             <span>Slug</span>
             <input name="slug" type="text" required />
           </label>
+          <label class="field field-full">
+            <span>Изображение</span>
+            <input name="imageUrl" type="text" placeholder="/uploads/categories/category.jpg" />
+          </label>
+          <label class="field field-full">
+            <span>Описание</span>
+            <textarea name="description" rows="3" placeholder="Короткий текст о категории"></textarea>
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" value="cancel" type="submit" formnovalidate>Отмена</button>
+          <button class="btn btn-primary" value="default" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="admin-dialog" id="productCategoryDialog">
+      <form method="dialog" class="dialog-card" id="productCategoryForm">
+        <div class="dialog-head">
+          <div>
+            <h1>Добавить категорию товаров</h1>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit" formnovalidate>×</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Название</span>
+            <input name="title" type="text" required />
+          </label>
+          <label class="field">
+            <span>Slug</span>
+            <input name="slug" type="text" required />
+          </label>
         </div>
 
         <div class="dialog-actions">
@@ -602,6 +659,33 @@
       </form>
     </dialog>
 
+    <dialog class="admin-dialog" id="productCategoryDialog">
+      <form method="dialog" class="dialog-card" id="productCategoryForm">
+        <div class="dialog-head">
+          <div>
+            <h1>Добавить категорию товара</h1>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit" formnovalidate>×</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Название</span>
+            <input name="title" type="text" required />
+          </label>
+          <label class="field">
+            <span>Slug</span>
+            <input name="slug" type="text" required />
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" value="cancel" type="submit" formnovalidate>Отмена</button>
+          <button class="btn btn-primary" value="default" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog class="admin-dialog" id="productDialog">
       <form method="dialog" class="dialog-card" id="productForm">
         <input type="hidden" name="id" />
@@ -654,6 +738,64 @@
       </form>
     </dialog>
 
+    <dialog class="admin-dialog" id="orderDialog">
+      <form method="dialog" class="dialog-card" id="orderForm">
+        <div class="dialog-head">
+          <div>
+            <h1>Создать заказ</h1>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Закрыть" type="submit" formnovalidate>×</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Покупатель</span>
+            <select name="userId" id="orderUserId" required></select>
+          </label>
+          <label class="field">
+            <span>Способ оплаты</span>
+            <select name="paymentMethod" required>
+              <option value="card_online">Картой онлайн</option>
+              <option value="cash_on_delivery">Наличными при получении</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Способ получения</span>
+            <select name="deliveryMethod" required>
+              <option value="courier">Курьер</option>
+              <option value="pickup">Самовывоз</option>
+            </select>
+          </label>
+          <div class="field field-wide">
+            <span>Товары</span>
+            <div id="orderItemsContainer" class="order-items"></div>
+            <button class="btn btn-secondary" type="button" id="orderAddItem">Добавить товар</button>
+          </div>
+          <label class="field field-wide">
+            <span>Адрес доставки</span>
+            <input name="deliveryAddress" type="text" placeholder="г. Атырау, ул. Абая, 10" required />
+          </label>
+          <label class="field">
+            <span>Имя получателя</span>
+            <input name="recipientName" type="text" placeholder="Тест Покупатель" required />
+          </label>
+          <label class="field">
+            <span>Телефон получателя</span>
+            <input name="recipientPhone" type="text" placeholder="+77011112233" required />
+          </label>
+          <label class="field field-wide">
+            <span>Комментарий</span>
+            <textarea name="comment"></textarea>
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" value="cancel" type="submit" formnovalidate>Отмена</button>
+          <button class="btn btn-primary" value="default" type="submit">Создать</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog class="admin-dialog" id="recommendationDialog">
       <form method="dialog" class="dialog-card" id="recommendationForm">
         <input type="hidden" name="id" />
@@ -696,6 +838,7 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+    <script src="admin-config.js"></script>
     <script src="admin.js"></script>
   </body>
 </html>

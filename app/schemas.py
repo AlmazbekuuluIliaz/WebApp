@@ -36,6 +36,8 @@ class ClinicInfo(BaseModel):
 UserRole = Literal["patient", "doctor", "admin"]
 OrderStatus = Literal["created", "paid", "processing", "delivered", "cancelled"]
 PaymentStatus = Literal["pending", "paid", "failed", "refunded"]
+PaymentMethod = Literal["card_online", "cash_on_delivery"]
+DeliveryMethod = Literal["courier", "pickup"]
 
 
 class UserListResponse(BaseModel):
@@ -137,11 +139,17 @@ class ServiceCategory(BaseModel):
     id: str
     title: str
     slug: str
+    description: Optional[str] = None
+    imageUrl: Optional[str] = None
+    sortOrder: int = 0
 
 
 class CreateServiceCategoryRequest(BaseModel):
     title: str = Field(min_length=1, max_length=255)
     slug: str = Field(min_length=1, max_length=255)
+    description: Optional[str] = None
+    imageUrl: Optional[str] = Field(default=None, max_length=500)
+    sortOrder: int = Field(default=0, ge=0)
 
 
 class Service(BaseModel):
@@ -204,6 +212,11 @@ class ProductCategory(BaseModel):
     id: str
     title: str
     slug: str
+
+
+class CreateProductCategoryRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    slug: str = Field(min_length=1, max_length=255)
 
 
 class Product(BaseModel):
@@ -515,6 +528,24 @@ class UpdateCartItemRequest(BaseModel):
 
 
 class CreateOrderRequest(BaseModel):
+    paymentMethod: PaymentMethod
+    deliveryMethod: DeliveryMethod
+    deliveryAddress: str = Field(min_length=1, max_length=500)
+    recipientName: str = Field(min_length=1, max_length=255)
+    recipientPhone: str = Field(min_length=1, max_length=20)
+    comment: Optional[str] = None
+
+
+class AdminCreateOrderItem(BaseModel):
+    productId: str = Field(min_length=1)
+    quantity: int = Field(ge=1)
+
+
+class AdminCreateOrderRequest(BaseModel):
+    userId: str = Field(min_length=1)
+    items: list[AdminCreateOrderItem] = Field(min_length=1)
+    paymentMethod: PaymentMethod
+    deliveryMethod: DeliveryMethod
     deliveryAddress: str = Field(min_length=1, max_length=500)
     recipientName: str = Field(min_length=1, max_length=255)
     recipientPhone: str = Field(min_length=1, max_length=20)
@@ -539,11 +570,14 @@ class Payment(BaseModel):
 
 class Order(BaseModel):
     id: str
+    orderNumber: str
     userId: Optional[str] = None
     items: list[OrderItem]
     totalPrice: float = Field(ge=0)
     paymentStatus: PaymentStatus
     orderStatus: OrderStatus
+    paymentMethod: PaymentMethod
+    deliveryMethod: DeliveryMethod
     deliveryAddress: Optional[str] = None
     recipientName: Optional[str] = None
     recipientPhone: Optional[str] = None
@@ -563,6 +597,53 @@ class PaymentCreateResponse(BaseModel):
     paymentId: str
     paymentUrl: str
     expiresAt: datetime
+
+
+class Review(BaseModel):
+    id: str
+    authorName: str
+    rating: int = Field(ge=1, le=5)
+    text: str
+    source: str
+    sourceUrl: Optional[str] = None
+    isPublished: bool
+    sortOrder: int = Field(ge=0)
+    publishedAt: Optional[datetime] = None
+    createdAt: datetime
+    updatedAt: datetime
+
+
+class ReviewListResponse(BaseModel):
+    items: list[Review]
+    meta: PaginationMeta
+
+
+class CreateReviewRequest(BaseModel):
+    authorName: str = Field(min_length=1, max_length=255)
+    rating: int = Field(ge=1, le=5)
+    text: str = Field(min_length=1)
+    source: str = Field(default="2gis", min_length=1, max_length=50)
+    sourceUrl: Optional[str] = Field(default=None, max_length=1000)
+    isPublished: bool = True
+    sortOrder: int = Field(default=0, ge=0)
+    publishedAt: Optional[datetime] = None
+
+
+class UpdateReviewRequest(BaseModel):
+    authorName: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    rating: Optional[int] = Field(default=None, ge=1, le=5)
+    text: Optional[str] = Field(default=None, min_length=1)
+    source: Optional[str] = Field(default=None, min_length=1, max_length=50)
+    sourceUrl: Optional[str] = Field(default=None, max_length=1000)
+    isPublished: Optional[bool] = None
+    sortOrder: Optional[int] = Field(default=None, ge=0)
+    publishedAt: Optional[datetime] = None
+
+    @model_validator(mode="after")
+    def validate_has_changes(self):
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided")
+        return self
 
 
 class Recommendation(BaseModel):

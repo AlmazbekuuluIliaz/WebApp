@@ -11,6 +11,7 @@ from app.core.database import get_db
 from app.core.security import get_password_hash
 from app.models import User as UserModel
 from app.schemas import (
+    AdminCreateOrderRequest,
     AdminProduct,
     AdminProductListResponse,
     AdminUpdateUserRequest,
@@ -23,7 +24,9 @@ from app.schemas import (
     AppointmentListResponse,
     ClinicInfo,
     CreateDoctorScheduleRequest,
+    CreateProductCategoryRequest,
     CreateProductRequest,
+    CreateReviewRequest,
     CreateServiceCategoryRequest,
     CreateServiceRequest,
     CreateSpecialistRequest,
@@ -37,6 +40,8 @@ from app.schemas import (
     ProductCategory,
     Recommendation,
     RecommendationListResponse,
+    Review,
+    ReviewListResponse,
     ServiceCategory,
     UpdateAppointmentStatusRequest,
     UpdateClinicInfoRequest,
@@ -44,6 +49,7 @@ from app.schemas import (
     UpdateOrderStatusRequest,
     UpdateProductRequest,
     UpdateRecommendationRequest,
+    UpdateReviewRequest,
     UpdateServiceRequest,
     UpdateSpecialistRequest,
     User as UserSchema,
@@ -60,6 +66,7 @@ from app.serializers import (
     order_to_api,
     product_category_to_api,
     recommendation_to_api,
+    review_to_api,
     service_category_to_api,
     user_to_api,
 )
@@ -436,6 +443,35 @@ def delete_admin_doctor_schedule_item(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post("/orders", response_model=Order, status_code=status.HTTP_201_CREATED)
+def create_admin_order(
+    payload: AdminCreateOrderRequest,
+    db: Session = Depends(get_db),
+) -> dict:
+    if repositories.get_user(db, payload.userId) is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User not found",
+        )
+
+    for item in payload.items:
+        product = repositories.get_product(db, item.productId)
+        if product is None or not product.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Product not found or inactive",
+            )
+
+    order = repositories.create_admin_order(db, payload)
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Could not create order",
+        )
+
+    return order_to_api(order)
+
+
 @router.get("/orders", response_model=OrderListResponse)
 def get_admin_orders(
     orderStatus: OrderStatus | None = None,
@@ -482,6 +518,75 @@ def update_admin_order_status(
         )
 
     return order_to_api(order)
+
+
+@router.get("/reviews", response_model=ReviewListResponse)
+def get_admin_reviews(
+    search: str | None = None,
+    isPublished: bool | None = None,
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+) -> dict:
+    reviews, meta = repositories.list_admin_reviews(db, search, isPublished, page, limit)
+    return {
+        "items": [review_to_api(review) for review in reviews],
+        "meta": meta,
+    }
+
+
+@router.post("/reviews", response_model=Review, status_code=status.HTTP_201_CREATED)
+def create_admin_review(
+    payload: CreateReviewRequest,
+    db: Session = Depends(get_db),
+) -> dict:
+    review = repositories.create_admin_review(db, payload)
+    return review_to_api(review)
+
+
+@router.get("/reviews/{id}", response_model=Review)
+def get_admin_review(
+    id: str,
+    db: Session = Depends(get_db),
+) -> dict:
+    review = repositories.get_admin_review(db, id)
+    if review is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Review not found",
+        )
+
+    return review_to_api(review)
+
+
+@router.patch("/reviews/{id}", response_model=Review)
+def update_admin_review(
+    id: str,
+    payload: UpdateReviewRequest,
+    db: Session = Depends(get_db),
+) -> dict:
+    review = repositories.update_admin_review(db, id, payload)
+    if review is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Review not found",
+        )
+
+    return review_to_api(review)
+
+
+@router.delete("/reviews/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_admin_review(
+    id: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    if not repositories.delete_admin_review(db, id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Review not found",
+        )
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/recommendations", response_model=RecommendationListResponse)
@@ -600,6 +705,27 @@ def get_admin_product_categories(db: Session = Depends(get_db)) -> list[dict]:
     return [product_category_to_api(category) for category in categories]
 
 
+@router.post(
+    "/product-categories",
+    response_model=ProductCategory,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_admin_product_category(
+    payload: CreateProductCategoryRequest,
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        category = repositories.create_product_category(db, payload)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Product category with this slug already exists",
+        ) from exc
+
+    return product_category_to_api(category)
+
+
 @router.get("/products", response_model=AdminProductListResponse)
 def get_admin_products(
     search: str | None = None,
@@ -686,6 +812,26 @@ def delete_admin_product(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Product not found",
+        )
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/products/{id}/hard", status_code=status.HTTP_204_NO_CONTENT)
+def hard_delete_admin_product(
+    id: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    result = repositories.delete_admin_product(db, id)
+    if result == "not_found":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Product not found",
+        )
+    if result == "has_carts":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Невозможно удалить товар: он находится в корзине у пользователей. Сначала скройте его.",
         )
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)

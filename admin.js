@@ -1,4 +1,18 @@
-const API_BASE = "/api/v1";
+const ADMIN_CONFIG = Object.freeze({
+  apiBase: "/api/v1",
+  brandName: "Беатрис",
+  panelName: "Административная панель",
+  documentTitle: "Административная панель",
+  homeUrl: "/admin",
+  locale: "ru-RU",
+  currencySymbol: "₸",
+  overviewStartDate: "2026-05-14",
+  phonePlaceholder: "+77000000000",
+  paginationSizes: [10, 20, 50, 100],
+  ...(window.ADMIN_CONFIG || {}),
+});
+
+const API_BASE = ADMIN_CONFIG.apiBase.replace(/\/+$/, "");
 
 const appointmentStatuses = {
   pending: "Новая заявка",
@@ -10,7 +24,7 @@ const appointmentStatuses = {
 const orderStatuses = {
   created: "Создан",
   paid: "Оплачен",
-  processing: "В обработке",
+  processing: "В отправке",
   delivered: "Доставлен",
   cancelled: "Отменен",
 };
@@ -20,6 +34,16 @@ const paymentStatuses = {
   paid: "Оплачено",
   failed: "Ошибка",
   refunded: "Возврат",
+};
+
+const paymentMethods = {
+  card_online: "Картой онлайн",
+  cash_on_delivery: "Наличными при получении",
+};
+
+const deliveryMethods = {
+  courier: "Курьер",
+  pickup: "Самовывоз",
 };
 
 let accessToken = null;
@@ -34,12 +58,29 @@ let state = {
   users: [],
   schedule: [],
   recommendations: [],
+  productsSort: { key: "title", dir: "asc" },
+  productsPage: 1,
+  productsPerPage: 10,
+  ordersSort: { key: "createdAt", dir: "desc" },
+  ordersPage: 1,
+  ordersPerPage: 10,
 };
 let activeStatusFilter = "all";
 let selectedAppointmentId = null;
+let selectedServiceCategoryId = null;
 
-const formatMoney = (value) => `${Number(value).toLocaleString("ru-RU")} ₽`;
-const OVERVIEW_START_DATE = new Date(2026, 4, 14);
+const formatMoney = (value) => `${Number(value).toLocaleString(ADMIN_CONFIG.locale)} ${ADMIN_CONFIG.currencySymbol}`;
+const formatDateTime = (value) =>
+  value
+    ? new Date(value).toLocaleString(ADMIN_CONFIG.locale, {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
+const OVERVIEW_START_DATE = new Date(`${ADMIN_CONFIG.overviewStartDate}T00:00:00`);
 
 function getOverviewDate() {
   const now = new Date();
@@ -58,6 +99,92 @@ function formatDisplayDate(date) {
   const day = String(date.getDate()).padStart(2, "0");
   const month = String(date.getMonth() + 1).padStart(2, "0");
   return `${day}.${month}.${date.getFullYear()}`;
+}
+
+// --- Sort / pagination helpers ---
+
+function sortRows(rows, key, dir, accessor) {
+  const sign = dir === "desc" ? -1 : 1;
+  return [...rows].sort((a, b) => {
+    const va = accessor(a, key);
+    const vb = accessor(b, key);
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    if (typeof va === "number" && typeof vb === "number") return (va - vb) * sign;
+    return String(va).localeCompare(String(vb), "ru") * sign;
+  });
+}
+
+function pageSlice(rows, page, perPage) {
+  return rows.slice((page - 1) * perPage, page * perPage);
+}
+
+function renderSortIcons(scope, sort) {
+  document.querySelectorAll(`[data-sort-${scope}]`).forEach((th) => {
+    const key = th.dataset[`sort${scope.charAt(0).toUpperCase() + scope.slice(1)}`];
+    const arrow = th.querySelector(".sort-arrow");
+    if (!arrow) return;
+    if (key === sort.key) {
+      arrow.textContent = sort.dir === "asc" ? "▲" : "▼";
+      arrow.classList.add("is-active");
+    } else {
+      arrow.textContent = "↕";
+      arrow.classList.remove("is-active");
+    }
+  });
+}
+
+function renderTableFooter(targetId, total, page, perPage, prefix) {
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const from = total === 0 ? 0 : (page - 1) * perPage + 1;
+  const to = Math.min(page * perPage, total);
+  const sizes = ADMIN_CONFIG.paginationSizes;
+  document.querySelector(targetId).innerHTML = `
+    <div class="pagination-info">Показано ${from}–${to} из ${total}</div>
+    <div class="pagination-controls">
+      <label class="pagination-size">На странице
+        <select data-pagination-size="${prefix}">
+          ${sizes.map((n) => `<option value="${n}" ${n === perPage ? "selected" : ""}>${n}</option>`).join("")}
+        </select>
+      </label>
+      <button class="status-action" type="button" data-pagination="${prefix}" data-pagination-dir="prev" ${page <= 1 ? "disabled" : ""}>‹</button>
+      <span class="pagination-page">${page} / ${totalPages}</span>
+      <button class="status-action" type="button" data-pagination="${prefix}" data-pagination-dir="next" ${page >= totalPages ? "disabled" : ""}>›</button>
+    </div>
+  `;
+}
+
+const CYRILLIC_TO_LATIN = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "yo", ж: "zh", з: "z",
+  и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r",
+  с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "c", ч: "ch", ш: "sh", щ: "sch",
+  ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
+};
+
+function slugify(value) {
+  return value
+    .toLowerCase()
+    .split("")
+    .map((ch) => (ch in CYRILLIC_TO_LATIN ? CYRILLIC_TO_LATIN[ch] : ch))
+    .join("")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function wireAutoSlug(formSelector) {
+  const form = document.querySelector(formSelector);
+  if (!form) return;
+  const titleInput = form.elements.title;
+  const slugInput = form.elements.slug;
+  if (!titleInput || !slugInput) return;
+  slugInput.addEventListener("input", () => {
+    slugInput.dataset.userEdited = "true";
+  });
+  titleInput.addEventListener("input", () => {
+    if (slugInput.dataset.userEdited === "true") return;
+    slugInput.value = slugify(titleInput.value);
+  });
 }
 
 // --- API ---
@@ -143,13 +270,38 @@ function renderMetrics() {
 
 function renderPriorityList() {
   const priority = state.appointments.filter((a) => a.status === "pending");
-  document.querySelector("#priorityList").innerHTML = priority
+  const container = document.querySelector("#priorityList");
+
+  if (priority.length === 0) {
+    container.innerHTML = `<p class="muted">Нет записей, ожидающих подтверждения.</p>`;
+    return;
+  }
+
+  container.innerHTML = priority
     .map(
       (a) => `
-      <article class="action-item">
-        <strong>${a.patientName}</strong>
-        <span>${a.service.title}, ${a.date} ${a.time}</span>
-        <small>${a.comment || ""}</small>
+      <article
+        class="action-item"
+        data-row-search="${a.patientName} ${a.patientPhone || ""} ${a.service.title} ${a.specialist.fullName} ${a.comment || ""}"
+        data-select-appointment="${a.id}"
+      >
+        <header class="action-item-head">
+          <div class="action-item-patient">
+            <strong>${a.patientName}</strong>
+            <small>${a.patientPhone || "телефон не указан"}</small>
+          </div>
+          ${statusBadge(a.status, appointmentStatuses)}
+        </header>
+        <dl class="action-item-body">
+          <div><dt>Услуга</dt><dd>${a.service.title}</dd></div>
+          <div><dt>Специалист</dt><dd>${a.specialist.fullName}</dd></div>
+          <div><dt>Когда</dt><dd>${a.date} ${a.time}</dd></div>
+          ${a.comment ? `<div><dt>Комментарий</dt><dd>${a.comment}</dd></div>` : ""}
+        </dl>
+        <div class="action-item-actions">
+          <button class="status-action" type="button" data-appointment="${a.id}" data-next-status="confirmed">Подтвердить</button>
+          <button class="status-action danger" type="button" data-appointment="${a.id}" data-next-status="cancelled">Отменить</button>
+        </div>
       </article>
     `
     )
@@ -168,7 +320,9 @@ function renderSchedule() {
             showActions
               ? `<div class="table-actions">
                   <button class="status-action" type="button" data-schedule-edit="${slot.id}">Изменить</button>
-                  <button class="status-action danger" type="button" data-schedule-delete="${slot.id}" ${slot.isAvailable ? "" : "disabled"}>Скрыть</button>
+                  ${slot.isAvailable
+                    ? `<button class="status-action danger" type="button" data-schedule-delete="${slot.id}">Скрыть</button>`
+                    : `<button class="status-action" type="button" data-schedule-restore="${slot.id}">Вернуть</button>`}
                 </div>`
               : ""
           }
@@ -240,8 +394,8 @@ function isAppointmentInSchedule(appointment) {
 
 function scheduleMatchBadge(appointment) {
   return isAppointmentInSchedule(appointment)
-    ? `<span class="status-badge confirmed">✓ в расписании</span>`
-    : `<span class="status-badge cancelled">✕ вне расписания</span>`;
+    ? `<span class="status-badge confirmed"> в расписании</span>`
+    : `<span class="status-badge cancelled"> вне расписания</span>`;
 }
 
 function renderAppointments() {
@@ -288,7 +442,11 @@ function renderAppointments() {
 }
 
 function renderServices() {
-  document.querySelector("#servicesTable").innerHTML = state.services
+  const visibleServices = selectedServiceCategoryId
+    ? state.services.filter((s) => s.category.id === selectedServiceCategoryId)
+    : state.services;
+
+  document.querySelector("#servicesTable").innerHTML = visibleServices
     .map(
       (s) => `
       <tr data-row-search="${s.title} ${s.category.title} ${s.slug}">
@@ -300,7 +458,9 @@ function renderServices() {
         <td>
           <div class="table-actions">
             <button class="status-action" type="button" data-service-edit="${s.id}">Изменить</button>
-            <button class="status-action danger" type="button" data-service-delete="${s.id}">Скрыть</button>
+            ${s.isActive
+              ? `<button class="status-action danger" type="button" data-service-delete="${s.id}">Скрыть</button>`
+              : `<button class="status-action" type="button" data-service-restore="${s.id}">Вернуть</button>`}
             <button class="status-action danger" type="button" data-service-hard-delete="${s.id}">Удалить</button>
           </div>
         </td>
@@ -312,8 +472,9 @@ function renderServices() {
   document.querySelector("#serviceCategories").innerHTML = state.serviceCategories
     .map((cat) => {
       const count = state.services.filter((s) => s.category.id === cat.id).length;
+      const isActive = cat.id === selectedServiceCategoryId;
       return `
-        <article class="category-item">
+        <article class="category-item${isActive ? " is-active" : ""}" data-service-category="${cat.id}" title="Клик — показать только услуги категории. Повторный клик — показать все.">
           <strong>${cat.title}</strong>
           <span>${count} услуг(и)</span>
         </article>
@@ -335,7 +496,9 @@ function renderSpecialists() {
         <td>
           <div class="table-actions">
             <button class="status-action" type="button" data-specialist-edit="${s.id}">Изменить</button>
-            <button class="status-action danger" type="button" data-specialist-delete="${s.id}">Скрыть</button>
+            ${s.isActive
+              ? `<button class="status-action danger" type="button" data-specialist-delete="${s.id}">Скрыть</button>`
+              : `<button class="status-action" type="button" data-specialist-restore="${s.id}">Вернуть</button>`}
             <button class="status-action danger" type="button" data-specialist-hard-delete="${s.id}">Удалить</button>
           </div>
         </td>
@@ -345,50 +508,118 @@ function renderSpecialists() {
     .join("");
 }
 
+function productSortAccessor(p, key) {
+  switch (key) {
+    case "title": return p.title;
+    case "category": return p.category?.title;
+    case "description": return p.description || "";
+    case "price": return Number(p.price) || 0;
+    case "stock": return Number(p.stock) || 0;
+    case "slug": return p.slug;
+    case "status": return p.isActive ? 1 : 0;
+    default: return p.title;
+  }
+}
+
 function renderProducts() {
-  document.querySelector("#productsTable").innerHTML = state.products
-    .map((p) => {
-      const stockClass = p.stock <= 5 ? "stock-low" : "stock-ok";
-      return `
-        <tr data-row-search="${p.title} ${p.category.title} ${p.slug}">
-          <td><strong>${p.title}</strong></td>
-          <td>${p.category.title}</td>
-          <td>${formatMoney(p.price)}</td>
-          <td><span class="${stockClass}">${p.stock} шт.</span></td>
-          <td><small>${p.slug}</small></td>
-          <td>${p.isActive ? statusBadge("confirmed", { confirmed: "Активен" }) : statusBadge("cancelled", { cancelled: "Скрыт" })}</td>
-          <td>
-            <div class="table-actions">
-              <button class="status-action" type="button" data-product-edit="${p.id}">Изменить</button>
-              <button class="status-action danger" type="button" data-product-delete="${p.id}">Скрыть</button>
-            </div>
-          </td>
-        </tr>
-      `;
-    })
-    .join("");
+  const sorted = sortRows(state.products, state.productsSort.key, state.productsSort.dir, productSortAccessor);
+  const total = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / state.productsPerPage));
+  if (state.productsPage > totalPages) state.productsPage = totalPages;
+  const page = pageSlice(sorted, state.productsPage, state.productsPerPage);
+
+  const tbody = document.querySelector("#productsTable");
+  if (total === 0) {
+    tbody.innerHTML = `<tr><td class="empty-row" colspan="8">Товаров пока нет</td></tr>`;
+  } else {
+    tbody.innerHTML = page
+      .map((p) => {
+        const stockClass = p.stock <= 5 ? "stock-low" : "stock-ok";
+        const thumb = p.imageUrl
+          ? `<img class="product-thumb" src="${p.imageUrl}" alt="" loading="lazy" />`
+          : `<div class="product-thumb is-empty" aria-hidden="true">—</div>`;
+        return `
+          <tr data-row-search="${p.title} ${p.category.title} ${p.slug}">
+            <td>
+              <div class="product-cell">
+                ${thumb}
+                <strong>${p.title}</strong>
+              </div>
+            </td>
+            <td>${p.category.title}</td>
+            <td class="desc-cell">${p.description || "—"}</td>
+            <td>${formatMoney(p.price)}</td>
+            <td><span class="${stockClass}">${p.stock} шт.</span></td>
+            <td><small>${p.slug}</small></td>
+            <td>${p.isActive ? statusBadge("confirmed", { confirmed: "Активен" }) : statusBadge("cancelled", { cancelled: "Скрыт" })}</td>
+            <td>
+              <div class="table-actions">
+                <button class="status-action" type="button" data-product-edit="${p.id}">Изменить</button>
+                ${p.isActive
+                  ? `<button class="status-action danger" type="button" data-product-delete="${p.id}">Скрыть</button>`
+                  : `<button class="status-action" type="button" data-product-restore="${p.id}">Вернуть</button>`}
+                <button class="status-action danger" type="button" data-product-hard-delete="${p.id}">Удалить</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+  renderSortIcons("products", state.productsSort);
+  renderTableFooter("#productsFooter", total, state.productsPage, state.productsPerPage, "products");
+}
+
+function orderSortAccessor(o, key) {
+  switch (key) {
+    case "id": return o.orderNumber || o.id;
+    case "recipient": return o.recipientName;
+    case "totalPrice": return Number(o.totalPrice) || 0;
+    case "paymentStatus": return o.paymentStatus;
+    case "orderStatus": return o.orderStatus;
+    case "createdAt": return o.createdAt ? new Date(o.createdAt).getTime() : 0;
+    default: return o.id;
+  }
 }
 
 function renderOrders() {
-  document.querySelector("#ordersTable").innerHTML = state.orders
-    .map((o) => {
-      const nextStatus =
-        o.orderStatus === "created" ? "paid" : o.orderStatus === "paid" ? "processing" : "delivered";
-      const actionLabel = o.orderStatus === "delivered" ? "Закрыт" : "Дальше";
-      return `
-        <tr data-row-search="${o.id} ${o.recipientName || ""} ${o.recipientPhone || ""}">
-          <td><strong>${o.id.slice(0, 8)}…</strong><small>${o.recipientPhone || "—"}</small></td>
-          <td>${o.recipientName || "—"}</td>
-          <td>${formatMoney(o.totalPrice)}</td>
-          <td>${statusBadge(o.paymentStatus, paymentStatuses)}</td>
-          <td>${statusBadge(o.orderStatus, orderStatuses)}</td>
-          <td>
-            <button class="status-action" type="button" data-order="${o.id}" data-next-order="${nextStatus}" ${o.orderStatus === "delivered" ? "disabled" : ""}>${actionLabel}</button>
-          </td>
-        </tr>
-      `;
-    })
-    .join("");
+  const sorted = sortRows(state.orders, state.ordersSort.key, state.ordersSort.dir, orderSortAccessor);
+  const total = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / state.ordersPerPage));
+  if (state.ordersPage > totalPages) state.ordersPage = totalPages;
+  const page = pageSlice(sorted, state.ordersPage, state.ordersPerPage);
+
+  const tbody = document.querySelector("#ordersTable");
+  if (total === 0) {
+    tbody.innerHTML = `<tr><td class="empty-row" colspan="8">Заказов пока нет</td></tr>`;
+  } else {
+    tbody.innerHTML = page
+      .map((o) => {
+        const options = Object.entries(orderStatuses)
+          .map(
+            ([value, label]) =>
+              `<option value="${value}" ${o.orderStatus === value ? "selected" : ""}>${label}</option>`,
+          )
+          .join("");
+        return `
+          <tr data-row-search="${o.orderNumber || ""} ${o.recipientName || ""} ${o.recipientPhone || ""}">
+            <td><strong>${o.orderNumber || "—"}</strong></td>
+            <td>${formatDateTime(o.createdAt)}</td>
+            <td>${o.recipientName || "—"}</td>
+            <td>${deliveryMethods[o.deliveryMethod] || "—"}</td>
+            <td>${formatMoney(o.totalPrice)}</td>
+            <td>${statusBadge(o.paymentStatus, paymentStatuses)}<small class="cell-sub">${paymentMethods[o.paymentMethod] || ""}</small></td>
+            <td>${statusBadge(o.orderStatus, orderStatuses)}</td>
+            <td>
+              <select class="status-select status-${o.orderStatus}" data-order-status="${o.id}" aria-label="Изменить статус заказа">${options}</select>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+  renderSortIcons("orders", state.ordersSort);
+  renderTableFooter("#ordersFooter", total, state.ordersPage, state.ordersPerPage, "orders");
 }
 
 function renderUsers() {
@@ -445,18 +676,7 @@ function renderRecommendations() {
 }
 
 function fillDialogSelects() {
-  document.querySelector("#appointmentService").innerHTML = state.services
-    .filter((s) => s.isActive)
-    .map((s) => `<option value="${s.id}">${s.title}</option>`)
-    .join("");
-  document.querySelector("#appointmentSpecialist").innerHTML = state.specialists
-    .filter((s) => s.isActive)
-    .map((s) => `<option value="${s.id}">${s.fullName}</option>`)
-    .join("");
-  document.querySelector("#specialistServiceIds").innerHTML = state.services
-    .filter((s) => s.isActive)
-    .map((s) => `<option value="${s.id}">${s.title}</option>`)
-    .join("");
+  syncAppointmentSelects("service");
   const doctorOptions = state.users
     .filter((u) => u.role === "doctor")
     .map((u) => `<option value="${u.id}">${u.fullName} (${u.phone})</option>`)
@@ -473,6 +693,7 @@ function fillDialogSelects() {
   document.querySelector("#specialistSpecialization").innerHTML = state.serviceCategories
     .map((category) => `<option value="${category.title}">${category.title}</option>`)
     .join("");
+  renderSpecialistServiceOptions(document.querySelector("#specialistSpecialization").value);
   document.querySelector("#productCategorySelect").innerHTML = state.productCategories
     .map((category) => `<option value="${category.id}">${category.title}</option>`)
     .join("");
@@ -498,6 +719,34 @@ function fillDialogSelects() {
     .filter((p) => p.isActive)
     .map((p) => `<option value="${p.id}">${p.title}</option>`)
     .join("");
+  document.querySelector("#orderUserId").innerHTML =
+    `<option value="">Выберите покупателя</option>` +
+    state.users
+      .filter((u) => u.role === "patient")
+      .map((u) => `<option value="${u.id}">${u.fullName} (${u.phone})</option>`)
+      .join("");
+}
+
+function orderProductOptions() {
+  return (
+    `<option value="">Выберите товар</option>` +
+    state.products
+      .filter((p) => p.isActive)
+      .map((p) => `<option value="${p.id}">${p.title} — ${formatMoney(p.price)}</option>`)
+      .join("")
+  );
+}
+
+function addOrderItemRow() {
+  const container = document.querySelector("#orderItemsContainer");
+  const row = document.createElement("div");
+  row.className = "order-item-row";
+  row.innerHTML = `
+    <select class="order-item-product" required>${orderProductOptions()}</select>
+    <input class="order-item-qty" type="number" min="1" step="1" value="1" required />
+    <button class="status-action danger" type="button" data-order-item-remove>×</button>
+  `;
+  container.appendChild(row);
 }
 
 function showToast(message) {
@@ -523,6 +772,92 @@ function setSelectedOptions(select, values) {
   });
 }
 
+function renderSelectOptions(select, items, selectedValue, getLabel, emptyLabel) {
+  if (items.length === 0) {
+    select.innerHTML = `<option value="" disabled>${emptyLabel}</option>`;
+    return "";
+  }
+
+  select.innerHTML = items.map((item) => `<option value="${item.id}">${getLabel(item)}</option>`).join("");
+  if (selectedValue && items.some((item) => item.id === selectedValue)) {
+    select.value = selectedValue;
+  }
+  return select.value;
+}
+
+function activeAppointmentServices(specialistId = "") {
+  const services = state.services.filter((service) => service.isActive);
+  if (!specialistId) return services;
+  const specialist = state.specialists.find((item) => item.id === specialistId);
+  if (!specialist) return services;
+  return services.filter((service) => (specialist.serviceIds || []).includes(service.id));
+}
+
+function activeAppointmentSpecialists(serviceId = "") {
+  const specialists = state.specialists.filter((specialist) => specialist.isActive);
+  if (!serviceId) return specialists;
+  return specialists.filter((specialist) => (specialist.serviceIds || []).includes(serviceId));
+}
+
+function syncAppointmentSelects(changedField = "service") {
+  const serviceSelect = document.querySelector("#appointmentService");
+  const specialistSelect = document.querySelector("#appointmentSpecialist");
+  const currentServiceId = serviceSelect.value;
+  const currentSpecialistId = specialistSelect.value;
+
+  if (changedField === "specialist") {
+    const specialistId = renderSelectOptions(
+      specialistSelect,
+      activeAppointmentSpecialists(),
+      currentSpecialistId,
+      (specialist) => specialist.fullName,
+      "Нет активных специалистов"
+    );
+    renderSelectOptions(
+      serviceSelect,
+      activeAppointmentServices(specialistId),
+      currentServiceId,
+      (service) => service.title,
+      "Нет услуг для выбранного специалиста"
+    );
+    return;
+  }
+
+  const serviceId = renderSelectOptions(
+    serviceSelect,
+    activeAppointmentServices(),
+    currentServiceId,
+    (service) => service.title,
+    "Нет активных услуг"
+  );
+  renderSelectOptions(
+    specialistSelect,
+    activeAppointmentSpecialists(serviceId),
+    currentSpecialistId,
+    (specialist) => specialist.fullName,
+    "Нет специалистов для выбранной услуги"
+  );
+}
+
+function renderSpecialistServiceOptions(specialization, selectedServiceIds = []) {
+  const select = document.querySelector("#specialistServiceIds");
+  const selected = new Set(selectedServiceIds || []);
+  const services = state.services.filter(
+    (service) =>
+      service.isActive &&
+      (service.category?.title === specialization || selected.has(service.id))
+  );
+
+  select.innerHTML =
+    services.length > 0
+      ? services
+          .map((service) => `<option value="${service.id}">${service.title}</option>`)
+          .join("")
+      : `<option value="" disabled>Нет услуг для выбранной специализации</option>`;
+
+  setSelectedOptions(select, selectedServiceIds);
+}
+
 function fillSpecialistForm(specialist = null) {
   const form = document.querySelector("#specialistForm");
   form.reset();
@@ -533,7 +868,7 @@ function fillSpecialistForm(specialist = null) {
   form.elements.experienceYears.value = specialist?.experienceYears ?? "";
   form.elements.userId.value = specialist?.userId || "";
   form.elements.isActive.checked = specialist?.isActive ?? true;
-  setSelectedOptions(document.querySelector("#specialistServiceIds"), specialist?.serviceIds || []);
+  renderSpecialistServiceOptions(form.elements.specialization.value, specialist?.serviceIds || []);
   document.querySelector("#specialistDialogTitle").textContent = specialist ? "Редактировать врача" : "Добавить врача";
 }
 
@@ -555,6 +890,7 @@ function fillServiceForm(service = null) {
   form.elements.id.value = service?.id || "";
   form.elements.title.value = service?.title || "";
   form.elements.slug.value = service?.slug || "";
+  form.elements.slug.dataset.userEdited = service ? "true" : "";
   form.elements.categoryId.value = service?.category?.id || state.serviceCategories[0]?.id || "";
   form.elements.price.value = service?.price ?? "";
   form.elements.durationMinutes.value = service?.durationMinutes ?? "";
@@ -585,6 +921,7 @@ function fillProductForm(product = null) {
   form.elements.id.value = product?.id || "";
   form.elements.title.value = product?.title || "";
   form.elements.slug.value = product?.slug || "";
+  form.elements.slug.dataset.userEdited = product ? "true" : "";
   form.elements.categoryId.value = product?.category?.id || state.productCategories[0]?.id || "";
   form.elements.price.value = product?.price ?? "";
   form.elements.stock.value = product?.stock ?? "";
@@ -745,7 +1082,92 @@ function bindEvents() {
     });
   });
 
+  // Sortable headers (товары + заказы) и пагинация
+  document.addEventListener("click", (e) => {
+    const sortHeader = e.target.closest("[data-sort-products], [data-sort-orders]");
+    if (sortHeader) {
+      const isProducts = "sortProducts" in sortHeader.dataset;
+      const key = sortHeader.dataset[isProducts ? "sortProducts" : "sortOrders"];
+      const sortState = isProducts ? state.productsSort : state.ordersSort;
+      if (sortState.key === key) {
+        sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
+      } else {
+        sortState.key = key;
+        sortState.dir = "asc";
+      }
+      (isProducts ? renderProducts : renderOrders)();
+      return;
+    }
+
+    const pagBtn = e.target.closest("[data-pagination]");
+    if (pagBtn) {
+      const scope = pagBtn.dataset.pagination;
+      const pageKey = scope === "products" ? "productsPage" : "ordersPage";
+      const sizeKey = scope === "products" ? "productsPerPage" : "ordersPerPage";
+      const total = scope === "products" ? state.products.length : state.orders.length;
+      const totalPages = Math.max(1, Math.ceil(total / state[sizeKey]));
+      if (pagBtn.dataset.paginationDir === "prev" && state[pageKey] > 1) state[pageKey] -= 1;
+      if (pagBtn.dataset.paginationDir === "next" && state[pageKey] < totalPages) state[pageKey] += 1;
+      (scope === "products" ? renderProducts : renderOrders)();
+    }
+  });
+
+  document.addEventListener("change", (e) => {
+    const sizeSel = e.target.closest("[data-pagination-size]");
+    if (!sizeSel) return;
+    const scope = sizeSel.dataset.paginationSize;
+    const perPage = Number(sizeSel.value) || 10;
+    if (scope === "products") {
+      state.productsPerPage = perPage;
+      state.productsPage = 1;
+      renderProducts();
+    } else if (scope === "orders") {
+      state.ordersPerPage = perPage;
+      state.ordersPage = 1;
+      renderOrders();
+    }
+  });
+
+  document.addEventListener("change", async (e) => {
+    const statusSelect = e.target.closest("[data-order-status]");
+    if (!statusSelect) return;
+    const orderId = statusSelect.dataset.orderStatus;
+    const newStatus = statusSelect.value;
+    statusSelect.disabled = true;
+    try {
+      await apiFetch(`/admin/orders/${orderId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ orderStatus: newStatus }),
+      });
+      await loadAll();
+      renderAll();
+      showToast("Статус заказа обновлён");
+    } catch (err) {
+      statusSelect.disabled = false;
+      showToast(`Ошибка: ${err.message}`);
+    }
+  });
+
   document.addEventListener("click", async (e) => {
+    const serviceCategoryItem = e.target.closest("[data-service-category]");
+    if (serviceCategoryItem) {
+      const clickedId = serviceCategoryItem.dataset.serviceCategory;
+      selectedServiceCategoryId = selectedServiceCategoryId === clickedId ? null : clickedId;
+      renderServices();
+      return;
+    }
+
+    const orderItemRemove = e.target.closest("[data-order-item-remove]");
+    if (orderItemRemove) {
+      const container = document.querySelector("#orderItemsContainer");
+      if (container.querySelectorAll(".order-item-row").length > 1) {
+        orderItemRemove.closest(".order-item-row").remove();
+      } else {
+        showToast("В заказе должна быть хотя бы одна позиция");
+      }
+      return;
+    }
+
     const statusButton = e.target.closest("[data-appointment]");
     if (statusButton) {
       selectedAppointmentId = statusButton.dataset.appointment;
@@ -770,21 +1192,6 @@ function bindEvents() {
       return;
     }
 
-    const orderButton = e.target.closest("[data-order]");
-    if (orderButton && !orderButton.disabled) {
-      try {
-        await apiFetch(`/admin/orders/${orderButton.dataset.order}`, {
-          method: "PATCH",
-          body: JSON.stringify({ orderStatus: orderButton.dataset.nextOrder }),
-        });
-        await loadAll();
-        renderAll();
-        showToast("Статус заказа обновлён");
-      } catch (err) {
-        showToast(`Ошибка: ${err.message}`);
-      }
-      return;
-    }
 
     const specialistEditButton = e.target.closest("[data-specialist-edit]");
     if (specialistEditButton) {
@@ -804,6 +1211,22 @@ function bindEvents() {
         await loadAll();
         renderAll();
         showToast("Специалист скрыт");
+      } catch (err) {
+        showToast(`Ошибка: ${err.message}`);
+      }
+      return;
+    }
+
+    const specialistRestoreButton = e.target.closest("[data-specialist-restore]");
+    if (specialistRestoreButton) {
+      try {
+        await apiFetch(`/admin/specialists/${specialistRestoreButton.dataset.specialistRestore}`, {
+          method: "PATCH",
+          body: JSON.stringify({ isActive: true }),
+        });
+        await loadAll();
+        renderAll();
+        showToast("Специалист возвращён в каталог");
       } catch (err) {
         showToast(`Ошибка: ${err.message}`);
       }
@@ -842,6 +1265,22 @@ function bindEvents() {
         await loadAll();
         renderAll();
         showToast("Окно записи скрыто");
+      } catch (err) {
+        showToast(`Ошибка: ${err.message}`);
+      }
+      return;
+    }
+
+    const scheduleRestoreButton = e.target.closest("[data-schedule-restore]");
+    if (scheduleRestoreButton) {
+      try {
+        await apiFetch(`/admin/doctor-schedule/${scheduleRestoreButton.dataset.scheduleRestore}`, {
+          method: "PATCH",
+          body: JSON.stringify({ isAvailable: true }),
+        });
+        await loadAll();
+        renderAll();
+        showToast("Окно записи возвращено");
       } catch (err) {
         showToast(`Ошибка: ${err.message}`);
       }
@@ -896,6 +1335,22 @@ function bindEvents() {
       return;
     }
 
+    const serviceRestoreButton = e.target.closest("[data-service-restore]");
+    if (serviceRestoreButton) {
+      try {
+        await apiFetch(`/admin/services/${serviceRestoreButton.dataset.serviceRestore}`, {
+          method: "PATCH",
+          body: JSON.stringify({ isActive: true }),
+        });
+        await loadAll();
+        renderAll();
+        showToast("Услуга возвращена в каталог");
+      } catch (err) {
+        showToast(`Ошибка: ${err.message}`);
+      }
+      return;
+    }
+
     const serviceHardDeleteButton = e.target.closest("[data-service-hard-delete]");
     if (serviceHardDeleteButton) {
       if (!window.confirm("Полностью удалить эту услугу из базы? Действие необратимо.")) return;
@@ -934,6 +1389,36 @@ function bindEvents() {
       return;
     }
 
+    const productRestoreButton = e.target.closest("[data-product-restore]");
+    if (productRestoreButton) {
+      try {
+        await apiFetch(`/admin/products/${productRestoreButton.dataset.productRestore}`, {
+          method: "PATCH",
+          body: JSON.stringify({ isActive: true }),
+        });
+        await loadAll();
+        renderAll();
+        showToast("Товар возвращён в каталог");
+      } catch (err) {
+        showToast(`Ошибка: ${err.message}`);
+      }
+      return;
+    }
+
+    const productHardDeleteButton = e.target.closest("[data-product-hard-delete]");
+    if (productHardDeleteButton) {
+      if (!window.confirm("Полностью удалить этот товар из базы? Действие необратимо.")) return;
+      try {
+        await apiFetch(`/admin/products/${productHardDeleteButton.dataset.productHardDelete}/hard`, { method: "DELETE" });
+        await loadAll();
+        renderAll();
+        showToast("Товар удалён");
+      } catch (err) {
+        showToast(`Ошибка: ${err.message}`);
+      }
+      return;
+    }
+
     const recommendationEditButton = e.target.closest("[data-recommendation-edit]");
     if (recommendationEditButton) {
       const rec = state.recommendations.find((item) => item.id === recommendationEditButton.dataset.recommendationEdit);
@@ -965,12 +1450,24 @@ function bindEvents() {
   document.querySelector("#logoutBtnNav").addEventListener("click", logout);
 
   const dialog = document.querySelector("#appointmentDialog");
-  document.querySelector("#openAppointmentDialog").addEventListener("click", () => dialog.showModal());
+  document.querySelector("#openAppointmentDialog").addEventListener("click", () => {
+    syncAppointmentSelects("service");
+    dialog.showModal();
+  });
+  document.querySelector("#appointmentService").addEventListener("change", () => {
+    syncAppointmentSelects("service");
+  });
+  document.querySelector("#appointmentSpecialist").addEventListener("change", () => {
+    syncAppointmentSelects("specialist");
+  });
 
   const specialistDialog = document.querySelector("#specialistDialog");
   document.querySelector("#openSpecialistDialog").addEventListener("click", () => {
     fillSpecialistForm();
     specialistDialog.showModal();
+  });
+  document.querySelector("#specialistSpecialization").addEventListener("change", (e) => {
+    renderSpecialistServiceOptions(e.target.value);
   });
 
   const scheduleDialog = document.querySelector("#scheduleDialog");
@@ -991,9 +1488,24 @@ function bindEvents() {
 
   const serviceCategoryDialog = document.querySelector("#serviceCategoryDialog");
   document.querySelector("#openServiceCategoryDialog").addEventListener("click", () => {
-    document.querySelector("#serviceCategoryForm").reset();
+    const form = document.querySelector("#serviceCategoryForm");
+    form.reset();
+    form.elements.slug.dataset.userEdited = "";
     serviceCategoryDialog.showModal();
   });
+
+  const productCategoryDialog = document.querySelector("#productCategoryDialog");
+  document.querySelector("#openProductCategoryDialog").addEventListener("click", () => {
+    const form = document.querySelector("#productCategoryForm");
+    form.reset();
+    form.elements.slug.dataset.userEdited = "";
+    productCategoryDialog.showModal();
+  });
+
+  wireAutoSlug("#serviceCategoryForm");
+  wireAutoSlug("#productCategoryForm");
+  wireAutoSlug("#serviceForm");
+  wireAutoSlug("#productForm");
 
   const serviceDialog = document.querySelector("#serviceDialog");
   document.querySelector("#openServiceDialog").addEventListener("click", () => {
@@ -1013,6 +1525,32 @@ function bindEvents() {
     }
     fillProductForm();
     productDialog.showModal();
+  });
+
+  const orderDialog = document.querySelector("#orderDialog");
+  document.querySelector("#openOrderDialog").addEventListener("click", () => {
+    const hasPatient = state.users.some((u) => u.role === "patient");
+    if (!hasPatient) {
+      showToast("Нет ни одного покупателя (пациента)");
+      return;
+    }
+    if (state.products.filter((p) => p.isActive).length === 0) {
+      showToast("Сначала нужен хотя бы один активный товар");
+      return;
+    }
+    const form = document.querySelector("#orderForm");
+    form.reset();
+    document.querySelector("#orderItemsContainer").innerHTML = "";
+    addOrderItemRow();
+    orderDialog.showModal();
+  });
+  document.querySelector("#orderAddItem").addEventListener("click", addOrderItemRow);
+  document.querySelector("#orderUserId").addEventListener("change", (e) => {
+    const user = state.users.find((u) => u.id === e.target.value);
+    if (!user) return;
+    const form = document.querySelector("#orderForm");
+    if (!form.elements.recipientName.value) form.elements.recipientName.value = user.fullName;
+    if (!form.elements.recipientPhone.value) form.elements.recipientPhone.value = user.phone;
   });
 
   const recommendationDialog = document.querySelector("#recommendationDialog");
@@ -1114,8 +1652,10 @@ function bindEvents() {
       await apiFetch("/admin/service-categories", {
         method: "POST",
         body: JSON.stringify({
-          title: form.elements.title.value,
-          slug: form.elements.slug.value,
+          title: form.elements.title.value.trim(),
+          slug: form.elements.slug.value.trim(),
+          description: optionalText(form.elements.description.value),
+          imageUrl: optionalText(form.elements.imageUrl.value),
         }),
       });
       serviceCategoryDialog.close();
@@ -1123,6 +1663,28 @@ function bindEvents() {
       switchPanel("services");
       renderAll();
       showToast("Категория добавлена");
+    } catch (err) {
+      showToast(`Ошибка: ${err.message}`);
+    }
+  });
+
+  document.querySelector("#productCategoryForm").addEventListener("submit", async (e) => {
+    if (e.submitter?.value === "cancel") return;
+    e.preventDefault();
+    const form = e.currentTarget;
+    try {
+      await apiFetch("/admin/product-categories", {
+        method: "POST",
+        body: JSON.stringify({
+          title: form.elements.title.value.trim(),
+          slug: form.elements.slug.value.trim(),
+        }),
+      });
+      productCategoryDialog.close();
+      await loadAll();
+      switchPanel("store");
+      renderAll();
+      showToast("Категория товаров добавлена");
     } catch (err) {
       showToast(`Ошибка: ${err.message}`);
     }
@@ -1143,6 +1705,42 @@ function bindEvents() {
       switchPanel("store");
       renderAll();
       showToast(productId ? "Товар обновлён" : "Товар добавлен");
+    } catch (err) {
+      showToast(`Ошибка: ${err.message}`);
+    }
+  });
+
+  document.querySelector("#orderForm").addEventListener("submit", async (e) => {
+    if (e.submitter?.value === "cancel") return;
+    e.preventDefault();
+    const form = e.currentTarget;
+    const items = [...document.querySelectorAll("#orderItemsContainer .order-item-row")]
+      .map((row) => ({
+        productId: row.querySelector(".order-item-product").value,
+        quantity: Number(row.querySelector(".order-item-qty").value),
+      }))
+      .filter((item) => item.productId && item.quantity >= 1);
+    if (items.length === 0) {
+      showToast("Добавьте хотя бы один товар");
+      return;
+    }
+    const payload = {
+      userId: form.elements.userId.value,
+      items,
+      paymentMethod: form.elements.paymentMethod.value,
+      deliveryMethod: form.elements.deliveryMethod.value,
+      deliveryAddress: form.elements.deliveryAddress.value.trim(),
+      recipientName: form.elements.recipientName.value.trim(),
+      recipientPhone: form.elements.recipientPhone.value.trim(),
+      comment: optionalText(form.elements.comment.value),
+    };
+    try {
+      await apiFetch("/admin/orders", { method: "POST", body: JSON.stringify(payload) });
+      orderDialog.close();
+      await loadAll();
+      switchPanel("orders");
+      renderAll();
+      showToast("Заказ создан");
     } catch (err) {
       showToast(`Ошибка: ${err.message}`);
     }
@@ -1243,4 +1841,22 @@ function bindLoginForm() {
   });
 }
 
+function applyAdminConfig() {
+  document.title = ADMIN_CONFIG.documentTitle;
+  document.documentElement.lang = ADMIN_CONFIG.locale.split("-")[0] || "ru";
+  document.querySelectorAll("[data-admin-brand]").forEach((element) => {
+    element.textContent = ADMIN_CONFIG.brandName;
+  });
+  document.querySelectorAll("[data-admin-panel-name]").forEach((element) => {
+    element.textContent = ADMIN_CONFIG.panelName;
+  });
+  document.querySelectorAll("[data-admin-home-link]").forEach((element) => {
+    element.href = ADMIN_CONFIG.homeUrl;
+  });
+  document.querySelectorAll("[data-admin-phone-placeholder]").forEach((element) => {
+    element.placeholder = ADMIN_CONFIG.phonePlaceholder;
+  });
+}
+
+applyAdminConfig();
 bindLoginForm();

@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS service_categories (
     id CHAR(36) PRIMARY KEY DEFAULT (UUID()),
     title VARCHAR(255) NOT NULL,
     slug VARCHAR(255) NOT NULL,
+    description TEXT,
+    image_url VARCHAR(500),
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT uq_service_categories_slug UNIQUE (slug)
@@ -202,10 +204,13 @@ CREATE TABLE IF NOT EXISTS cart_items (
 
 CREATE TABLE IF NOT EXISTS orders (
     id CHAR(36) PRIMARY KEY DEFAULT (UUID()),
+    order_number VARCHAR(30) NOT NULL,
     user_id CHAR(36) NOT NULL,
     total_price DECIMAL(10,2) NOT NULL,
     payment_status ENUM('pending', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'pending',
     order_status ENUM('created', 'paid', 'processing', 'delivered', 'cancelled') NOT NULL DEFAULT 'created',
+    payment_method ENUM('card_online', 'cash_on_delivery') NOT NULL DEFAULT 'card_online',
+    delivery_method ENUM('courier', 'pickup') NOT NULL DEFAULT 'courier',
     delivery_address VARCHAR(500) NOT NULL,
     recipient_name VARCHAR(255) NOT NULL,
     recipient_phone VARCHAR(20) NOT NULL,
@@ -214,6 +219,7 @@ CREATE TABLE IF NOT EXISTS orders (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_orders_user
         FOREIGN KEY (user_id) REFERENCES users(id),
+    CONSTRAINT uq_orders_order_number UNIQUE (order_number),
     CONSTRAINT chk_orders_total_price CHECK (total_price >= 0)
 );
 
@@ -252,6 +258,22 @@ CREATE TABLE IF NOT EXISTS payments (
     CONSTRAINT uq_payments_provider_payment_id UNIQUE (provider_payment_id)
 );
 
+CREATE TABLE IF NOT EXISTS reviews (
+    id CHAR(36) PRIMARY KEY DEFAULT (UUID()),
+    author_name VARCHAR(255) NOT NULL,
+    rating INT NOT NULL,
+    text TEXT NOT NULL,
+    source VARCHAR(50) NOT NULL DEFAULT '2gis',
+    source_url VARCHAR(1000),
+    is_published BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order INT NOT NULL DEFAULT 0,
+    published_at DATETIME,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT chk_reviews_rating CHECK (rating >= 1 AND rating <= 5),
+    CONSTRAINT chk_reviews_sort_order CHECK (sort_order >= 0)
+);
+
 CREATE TABLE IF NOT EXISTS recommendations (
     id CHAR(36) PRIMARY KEY DEFAULT (UUID()),
     patient_id CHAR(36),
@@ -288,5 +310,6 @@ CREATE INDEX ix_appointments_specialist_date ON appointments(specialist_id, appo
 CREATE INDEX ix_products_category_id ON products(category_id);
 CREATE INDEX ix_products_title ON products(title);
 CREATE INDEX ix_orders_user_id ON orders(user_id);
+CREATE INDEX ix_reviews_published_sort ON reviews(is_published, sort_order);
 CREATE INDEX ix_recommendations_patient_id ON recommendations(patient_id);
 CREATE INDEX ix_recommendations_doctor_id ON recommendations(doctor_id);

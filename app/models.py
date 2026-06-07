@@ -66,6 +66,16 @@ class PaymentStatus(str, enum.Enum):
     REFUNDED = "refunded"
 
 
+class PaymentMethod(str, enum.Enum):
+    CARD_ONLINE = "card_online"
+    CASH_ON_DELIVERY = "cash_on_delivery"
+
+
+class DeliveryMethod(str, enum.Enum):
+    COURIER = "courier"
+    PICKUP = "pickup"
+
+
 class TimestampMixin:
     created_at: Mapped[datetime] = mapped_column(
         DateTime,
@@ -101,6 +111,39 @@ class ClinicInfo(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     instagram: Mapped[str | None] = mapped_column(String(255))
     working_hours: Mapped[str] = mapped_column(String(255), nullable=False)
     map_url: Mapped[str | None] = mapped_column(String(500))
+
+
+class Review(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "reviews"
+    __table_args__ = (
+        CheckConstraint("rating >= 1 AND rating <= 5", name="chk_reviews_rating"),
+        CheckConstraint("sort_order >= 0", name="chk_reviews_sort_order"),
+        Index("ix_reviews_published_sort", "is_published", "sort_order"),
+    )
+
+    author_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default="2gis",
+        server_default="2gis",
+    )
+    source_url: Mapped[str | None] = mapped_column(String(1000))
+    is_published: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default="1",
+    )
+    sort_order: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -188,6 +231,14 @@ class ServiceCategory(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     slug: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    image_url: Mapped[str | None] = mapped_column(String(500))
+    sort_order: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
 
     services: Mapped[list[Service]] = relationship(back_populates="category")
 
@@ -507,6 +558,7 @@ class Order(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Index("ix_orders_user_id", "user_id"),
     )
 
+    order_number: Mapped[str] = mapped_column(String(30), nullable=False, unique=True)
     user_id: Mapped[str] = mapped_column(
         CHAR(36),
         ForeignKey("users.id"),
@@ -534,6 +586,28 @@ class Order(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         nullable=False,
         default=OrderStatus.CREATED,
         server_default=OrderStatus.CREATED.value,
+    )
+    payment_method: Mapped[PaymentMethod] = mapped_column(
+        SQLEnum(
+            PaymentMethod,
+            values_callable=enum_values,
+            native_enum=True,
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=PaymentMethod.CARD_ONLINE,
+        server_default=PaymentMethod.CARD_ONLINE.value,
+    )
+    delivery_method: Mapped[DeliveryMethod] = mapped_column(
+        SQLEnum(
+            DeliveryMethod,
+            values_callable=enum_values,
+            native_enum=True,
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=DeliveryMethod.COURIER,
+        server_default=DeliveryMethod.COURIER.value,
     )
     delivery_address: Mapped[str] = mapped_column(String(500), nullable=False)
     recipient_name: Mapped[str] = mapped_column(String(255), nullable=False)
